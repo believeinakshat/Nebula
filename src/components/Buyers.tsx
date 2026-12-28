@@ -15,6 +15,7 @@ import { Icon } from "./Icon";
 import { needsIn, NeedFields } from "./Homes";
 import { Wanted } from "./More";
 import { QuickNote } from "./Note";
+import { ScoreBar, ScoreTag } from "./Score";
 
 const SAID = { new: "Enquiry", call: "Call", viewing: "Viewing", offer: "Offer" };
 const TILES = [["call", "phone", "Call"], ["viewing", "home", "Viewing"], ["offer", "file", "Offer"], ["deal", "key", "Deal done"]] as const;
@@ -87,7 +88,8 @@ export function Buyers({ d, now, me, open }: Page) {
   const team = may(me, "seeAll");
   const calls = needCall(all, d, now);
   const live = all.filter(isOpen);
-  const sets = { all: [...calls, ...live.filter((b) => !calls.includes(b))], call: calls, plan: unplanned(all, d), loose: live.filter((b) => !b.agent), done: all.filter((b) => !isOpen(b)) };
+  const chance = (b: Buyer) => d.scores?.buyers[b.id]?.n ?? 0;
+  const sets = { all: [...calls, ...live.filter((b) => !calls.includes(b)).sort((a, b) => chance(b) - chance(a))], call: calls, plan: unplanned(all, d), loose: live.filter((b) => !b.agent), done: all.filter((b) => !isOpen(b)) };
   const word = find.trim().toLowerCase();
   const rows = sets[tab].filter((b) => `${b.name} ${wantsOf(b)} ${b.also.join(" ")} ${b.agent ?? ""} ${b.source}`.toLowerCase().includes(word));
   const save = () => {
@@ -103,14 +105,16 @@ export function Buyers({ d, now, me, open }: Page) {
           <Tabs label="Show" tab={tab} onTab={setTab} tabs={[["all", "Open", live.length], ["call", "To call", calls.length], ["plan", "No next step", sets.plan.length], ...(team ? [["loose", "No agent", sets.loose.length] as ["loose", string, number]] : []), ["done", "Finished", sets.done.length]]} />
           <input type="search" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Search buyers" placeholder="Search" />
         </div>
+        <ScoreBar d={d} now={now} me={me} what="buyers" />
         {rows.length === 0 ? <p className="soft empty">{word ? "No buyer matches that." : "Nobody here right now."}</p> : (
           <table className="buyers">
-            <thead><tr>{["Buyer", "Stage", "Budget", ...(team ? ["Agent"] : []), "Came from", "Last contact", "Next step", "Status"].map((x) => <th key={x} scope="col" className={x === "Came from" || x === "Last contact" ? "extra" : undefined}>{x}</th>)}</tr></thead>
+            <thead><tr>{["Buyer", ...(d.scores ? ["AI score"] : []), "Stage", "Budget", ...(team ? ["Agent"] : []), "Came from", "Last contact", "Next step", "Status"].map((x) => <th key={x} scope="col" className={x === "Came from" || x === "Last contact" ? "extra" : undefined}>{x}</th>)}</tr></thead>
             <tbody>
               {rows.map((b) => { const next = nextOf(b, d); return (
                 <tr key={b.id} onClick={() => open(b.id)}>
                   <th scope="row"><button type="button" onClick={(e) => { e.stopPropagation(); open(b.id); }}><Avatar name={b.name} /><span>{b.name}<small>{wantsOf(b)}</small></span></button></th>
-                  <td>{STAGES[stageOf(b)]}</td>
+                  {d.scores && <td className="ai-cell">{isOpen(b) && <ScoreTag s={d.scores.buyers[b.id]} />}</td>}
+                  <td className="stage">{STAGES[stageOf(b)]}</td>
                   <td className="wide">{b.value ? money(b.value) : "Not asked"}</td>
                   {team && <td className="wide">{b.agent ?? "No agent"}</td>}
                   <td className="extra">{b.source}</td><td className="extra">{upper(ago(daysQuiet(b, now)))}</td>

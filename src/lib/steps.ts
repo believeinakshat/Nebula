@@ -18,9 +18,13 @@ export function nextOf(b: Buyer, d: Data): Step | null {
   if (b.wait) return { what: b.wait.why, due: b.wait.until, kind: "wait" };
   return stageOf(b) === 0 ? { what: "First call", due: b.log[0].at, kind: "first" } : null;
 }
+/** Who needs a call, best chance first. Claude's score decides the order, and anyone without one sits in the middle so they aren't buried. */
+export const needCall = (buyers: Buyer[], d: Data, now: number) => {
+  const n = (b: Buyer) => d.scores?.buyers[b.id]?.n ?? 50;
+  return callList(buyers, now).filter((b) => !planned(b, d, now)).sort((a, b) => (d.scores ? n(b) - n(a) : 0));
+};
 /** A call or viewing is already planned, so there's no need to nag. */
 export const planned = (b: Buyer, d: Data, now: number) => isOpen(b) && (booked(d, b.id).length > 0 || d.tasks.some((t) => t.buyer === b.id && t.call && !t.done && start(t.due) >= start(now)));
-export const needCall = (buyers: Buyer[], d: Data, now: number) => callList(buyers, now).filter((b) => !planned(b, d, now));
 /** The status people see. A buyer who would need a call is fine once something is planned. */
 export function lookIn(b: Buyer, d: Data, now: number): Look {
   const look = lookOf(b, now);

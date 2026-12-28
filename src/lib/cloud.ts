@@ -1,10 +1,10 @@
 "use client";
 
 // Accounts and online saving. The demo never loads any of this.
-import type { AuthError, SupabaseClient } from "@supabase/supabase-js";
+import type { AuthError, FunctionsHttpError, SupabaseClient } from "@supabase/supabase-js";
 import { useSyncExternalStore } from "react";
 import type { Data } from "./nebula";
-import { bump, diff, toData, toStaff, versionsOf, type Invite, type Loaded, type Versions } from "./online";
+import { bump, diff, toData, toStaff, versionsOf, type Invite, type Loaded, type ScoreRows, type Versions } from "./online";
 import type { Agency } from "./saas";
 import { current, disconnect, connect, replace } from "./store";
 
@@ -65,14 +65,16 @@ let timer: ReturnType<typeof setInterval> | undefined;
 let again: ReturnType<typeof setTimeout> | undefined;
 
 async function fetchAll(): Promise<{ data?: Data; versions?: Versions; none?: Invite[]; error?: { code?: string; message: string } }> {
-  const { data: x, error, status } = await db.rpc("load");
+  const [{ data: x, error, status }, scores] = await Promise.all([db.rpc("load"), db.rpc("scores")]);
   if (error) return { error: { ...error, ...(status === 0 && { code: "" }) } };
   const got = x as Loaded;
+  // Scoring is optional, so without it Nebula simply has no scores. A failed request keeps the ones on screen.
+  const rows = (scores.error ? null : scores.data) as ScoreRows;
   if (got.staff) {
     const all = await db.rpc("platform");
     return all.error ? { error: all.error } : { data: toStaff(all.data as Agency[], Date.now()), versions: new Map() };
   }
-  return got.me ? { data: toData(got, Date.now()), versions: versionsOf(got) } : { none: got.invites };
+  return got.me ? { data: { ...(scores.error && base?.scores && { scores: base.scores }), ...toData(got, Date.now(), rows) }, versions: versionsOf(got) } : { none: got.invites };
 }
 /** Opens the agency, or asks someone new to join or start one. */
 export async function enter() {
@@ -179,6 +181,26 @@ export async function invite(person: string, address: string, role: string) {
   const e = await call("invite", { person, address, as_role: role });
   if (!e) { await push(); await pull(`${person} is invited.`); }
   return e;
+}
+/** Has Claude score what's out of date, a few at a time, so no single request takes too long. */
+export async function scoreNow(what: "buyers" | "agents", id: string | undefined, onStep: (done: number, all: number) => void) {
+  await push(); // Claude should see the latest
+  if (now.sync !== "saved") return NET;
+  let [done, all, says] = [0, 0, ""];
+  for (;;) {
+    const { data, error } = await db.functions.invoke("score", { body: { what, id } });
+    if (error) {
+      const sent = await (error as FunctionsHttpError).context?.json?.().catch(() => null);
+      says = typeof sent?.message === "string" ? sent.message : "Can't reach the AI scoring. It may not be switched on yet.";
+      break;
+    }
+    const step = data as { done: number; left: number };
+    done += step.done; all = Math.max(all, done + step.left);
+    if (id || !step.done || !step.left) { if (!step.done && step.left) says = "Claude skipped some. Try again."; break; }
+    onStep(done, all);
+  }
+  if (done) await pull();
+  return says;
 }
 export function tryDemo() { keepDemo(true); user = ""; stop(); location.hash = ""; set({ ...FIRST, at: "demo" }); }
 export function leaveDemo() { keepDemo(false); location.hash = ""; location.reload(); }

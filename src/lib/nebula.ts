@@ -1,6 +1,7 @@
 // The rules behind Nebula: who needs a call, how close a buyer is to a deal, what it's worth, and who may do what.
 import { FEATURES, FEELS, HOMES, type Listing, type Needs } from "./homes.ts";
 import { GRANTS, PLANS, type Agency, type Member, type PlanId } from "./saas.ts";
+import type { Score, Scores } from "./score.ts";
 import { ago, dayName, daysBetween, start } from "./words.ts";
 export { money } from "./words.ts";
 
@@ -31,6 +32,8 @@ export type Data = {
   v: 3; mine: boolean; saved: number; who: string;
   /** Signed in as the platform team, so there is no agency of their own here. */
   staff?: true;
+  /** From Claude. Missing when scoring isn't switched on. */
+  scores?: Scores;
   agency: { name: string; plan: PlanId; state: Agency["state"] };
   fee: number; members: Member[]; targets: Targets; buyers: Buyer[]; tasks: Task[]; viewings: Viewing[]; listings: Listing[]; others: Agency[];
 };
@@ -143,6 +146,7 @@ export const goodTask = (t: Task) => text(t.id) && text(t.what) && text(t.by) &&
 export const goodListing = (l: Listing) => text(l.id) && HOMES.includes(l.home) && text(l.area) && amount(l.price) && (l.was === undefined || amount(l.was)) && ["Available", "Reserved", "Sold"].includes(l.state) &&
   amount(l.checked) && text(l.by) && maybe(l.asked) && Object.entries(l.has).every(([f, x]) => Object.hasOwn(FEATURES, f) && typeof x === "boolean");
 export const goodViewing = (v: Viewing) => text(v.id) && amount(v.at) && text(v.by) && maybe(v.why) && ["booked", "done", "missed", "off"].includes(v.state) && (v.said === undefined || ["liked", "unsure", "no"].includes(v.said));
+export const goodScore = (s: Score) => (s.n === null || (amount(s.n) && s.n <= 100)) && s.why.every(text) && text(s.next) && text(s.mark) && amount(s.at);
 /** Checks saved data before it's used, because anything can end up in a browser's storage. */
 export function read(raw: string | null): Data | null {
   try {
@@ -160,6 +164,7 @@ export function read(raw: string | null): Data | null {
       whole(d.targets.calls) && whole(d.targets.viewings) && whole(d.targets.offers) &&
       d.buyers.every((b) => goodBuyer(b, names)) && d.tasks.every((t) => goodTask(t) && known(t.buyer)) && d.listings.every(goodListing) &&
       d.viewings.every((v) => goodViewing(v) && known(v.buyer) && d.listings.some((l) => l.id === v.listing)) &&
+      (d.scores === undefined || [...Object.values(d.scores.buyers), ...Object.values(d.scores.agents)].every(goodScore)) &&
       d.others.every((a) => agency(a) && amount(a.agents) && amount(a.open) && amount(a.deals) && (a.touch === null || amount(a.touch)));
     return good ? d : null;
   } catch {

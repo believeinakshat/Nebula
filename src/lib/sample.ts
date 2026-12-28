@@ -1,6 +1,7 @@
 import type { Feature, Feel, Home, Listing } from "./homes.ts";
 import type { Buyer, Data, Entry, Kind, Task, Viewing } from "./nebula.ts";
 import { EVERYDAY, type Agency, type Member } from "./saas.ts";
+import { agentMark, buyerMark, type Score } from "./score.ts";
 import { dayFrom } from "./words.ts";
 
 // Made-up people. Each line is: name, what they want, budget, where they came from, agent, then what happened and how many days ago.
@@ -65,11 +66,41 @@ export function sample(now: number): Data {
     return { id: `l${i}`, home: home as Home, area, price, state, checked: when(checked, 0), by, has: { ...has }, ...more };
   });
   const viewings = VIEWINGS.map(([buyer, home, days, hour, by, more], i): Viewing => ({ id: `v${i}`, buyer: id(buyer), listing: listings[home].id, at: day(days) + hour * 36e5, by, state: "booked", ...more }));
-  return {
+  const data: Data = {
     v: 3, mine: false, saved: now, who: "Sara", agency: { name: "Blue Dhow Homes", plan: "growth", state: "active" }, fee: 2,
     members: MEMBERS.map((m) => ({ ...m, can: [...m.can] })), targets: { calls: 3, viewings: 2, offers: 1 }, buyers, tasks, viewings, listings, others: OTHERS.map((a) => ({ ...a })),
   };
+  const scored = ([n, next, ...why]: Scored, mark: string): Score => ({ n, why, next, at: now, mark });
+  data.scores = {
+    buyers: Object.fromEntries(buyers.flatMap((b) => (SCORES[b.name] ? [[b.id, scored(SCORES[b.name], buyerMark(b, data))]] : []))),
+    agents: Object.fromEntries(Object.entries(WORK).map(([name, x]) => [name, scored(x, agentMark(name, data))])),
+  };
+  return data;
 }
+
+type Scored = [number, string, ...string[]];
+// Example scores, written in advance for the demo. The demo never calls Claude. Each is: score, what to do next, then the reasons.
+const SCORES: Record<string, Scored> = {
+  Maya: [61, "Call and offer the 2-bed in JBR, which has a balcony.", "Four calls and a viewing in three weeks.", "Said no to the last flat because it had no balcony.", "No contact for 8 days."],
+  Rohan: [88, "Send the offer letter today.", "Made an offer yesterday.", "Regular calls for three weeks.", "The offer letter hasn't gone out yet."],
+  Priya: [72, "Ask how they feel about the walk to the metro.", "Has a viewing booked for today.", "Four calls in two weeks.", "Hasn't seen a home yet."],
+  Tom: [48, "Call today and ask which other areas would work.", "Knows what they want: a studio in Business Bay.", "Nobody has called yet.", "No studio there is on offer right now."],
+  Lena: [70, "Book a viewing of the 3-bed in Downtown.", "Four calls in a week, the last one today.", "A 3-bed in Downtown fits the budget and is near a school.", "Nothing is planned next."],
+  Yusuf: [64, "Call and settle the mortgage question.", "Liked the JLT flat, which is near the metro.", "Nobody has spoken to them in the 5 days since.", "The mortgage is still an open question."],
+  Chen: [27, "Call and ask if they'd look at other areas.", "Four calls but no viewing.", "No contact for 11 days.", "No townhouse is on offer."],
+  Elif: [22, "Call today, before another agency does.", "Waiting 4 days for a first call.", "No studio is on offer right now."],
+  Marco: [34, "Call and ask what has changed.", "Three calls but no viewing.", "No contact for 9 days.", "Nothing on offer in Dubai Creek."],
+  Ines: [91, "Check the paperwork tomorrow, as planned.", "Made an offer 2 days ago.", "Talked today.", "The paperwork still needs checking."],
+  Ravi: [55, "Check in when the mortgage answer is due.", "Saw a home yesterday.", "Waiting for mortgage approval.", "Nothing on offer in Sports City."],
+  Sofia: [52, "Ask which other areas they'd consider for a villa.", "Five calls in two weeks, the last one yesterday.", "No viewing yet.", "No villa in The Springs is on offer."],
+  Aisha: [30, "Give them to an agent today.", "Enquired 3 days ago and nobody has called.", "Nobody is looking after them."],
+  Ben: [41, "Give them to an agent while the visit is fresh.", "Walked in today.", "No agent yet.", "Nothing on offer in Al Furjan."],
+};
+const WORK: Record<string, Scored> = {
+  Sara: [73, "Plan a call together with the buyer who went quiet.", "Calls most new buyers within a day or two.", "A deal and a new offer in the last week.", "One open buyer has gone quiet."],
+  Omar: [36, "Go through the quiet buyers together and plan a call with each.", "Three of four open buyers have gone quiet.", "One enquiry has waited 4 days for a first call.", "Got one buyer to a viewing they liked."],
+  Nadia: [84, "Talk through what would get the last buyer to a viewing.", "No open buyer has gone quiet.", "A deal and a new offer in the last few days.", "One buyer has had no viewing after several calls."],
+};
 
 const MEMBERS: Member[] = [
   { name: "Layla", role: "admin", owner: true, state: "active", can: [] },

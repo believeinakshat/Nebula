@@ -13,6 +13,7 @@ import { Activity } from "./Home";
 import { Icon } from "./Icon";
 import { NoHome, Offers } from "./More";
 import { QuickNote } from "./Note";
+import { AgentScore } from "./Score";
 import { GOALS } from "./Team";
 import { BookViewing, HowWas } from "./Viewings";
 
@@ -79,7 +80,7 @@ export function AgentHome(page: Page) {
           )}
           <div className="stats">{GOALS.map(([key, name]) => { const left = d.targets[key] - done[key]; return <Stat key={key} name={name} value={done[key]} note={`Target ${d.targets[key]}`} badge={left > 0 ? `${left} to go` : "Done"} look={left > 0 ? "wait" : "good"} />; })}</div>
         </div>
-        <div className="right"><Offers buyers={own} d={d} now={now} open={open} /><NoHome buyers={own} d={d} now={now} open={open} /></div>
+        <div className="right"><Offers buyers={own} d={d} now={now} open={open} /><NoHome buyers={own} d={d} now={now} open={open} /><AgentScore m={me} d={d} now={now} own /></div>
         <div className="more"><Funnel buyers={own} /><Activity d={d} agent={me.name} now={now} /></div>
       </div>
     </>

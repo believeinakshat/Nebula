@@ -38,6 +38,14 @@ Nebula can run as a demo only, or with real accounts next to the demo.
 - If two people change the same buyer at once, the second one is told instead of overwriting the first. If the connection drops, changes wait and save when it's back.
 - To try it on your own computer without Supabase, run `npm run logins`. To turn it on for real, follow [docs/logins.md](docs/logins.md).
 
+## AI scores
+
+- Claude gives each open buyer a score from 0 to 100 with its reasons and one thing to do next. The best chances come first in the list of calls.
+- Admins can have Claude score how each agent looks after their buyers. It sees counts only, never what someone typed, and agents see the same words their manager sees.
+- Known names, emails and phone numbers are cut out before anything is sent. Only the server can write a score.
+- A score is Claude's opinion, not a proven chance. Nebula keeps the numbers behind each one, so they can be compared with what really happened and used to train its own model later.
+- The scores in the demo are examples written in advance. To switch on real ones, follow [docs/ai-scoring.md](docs/ai-scoring.md).
+
 ## Limits
 
 - In the demo you switch between people from a menu, so its access rules aren't real security. With accounts turned on, the database enforces them.

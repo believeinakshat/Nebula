@@ -12,6 +12,7 @@ import { LogTiles, planCall, record, sellers } from "./Buyers";
 import { Icon } from "./Icon";
 import { EditNeeds, Reasons, Wishes } from "./Homes";
 import { NoteBox } from "./Note";
+import { BuyerScore } from "./Score";
 import { AddTask } from "./Tasks";
 import { BookViewing, HowWas, OUTCOME } from "./Viewings";
 
@@ -66,6 +67,7 @@ export function BuyerSheet({ b, d, now, me, onClose }: { b: Buyer; onClose: () =
       {doing === "note" ? <section className="tint-box"><NoteBox d={d} me={me} now={now} buyer={b.id} onDone={() => setDoing(undefined)} /></section>
         : due && <section className="tint-box"><HowWas key={due.id} v={due} name={b.name} d={d} me={me} /></section>}
       {learn && <section className="hint learn"><p>{b.name} said no to {learn.home}: {lower(learn.why)}. Save &quot;{FEATURES[learn.feature][0]}&quot; as {learn.feel === "avoid" ? "something to avoid" : "a must-have"}?</p><div className="acts"><button type="button" className="btn" onClick={() => change((x) => takeHint(x, b.id, learn, true), `${b.name}'s wishes saved.`)}>Yes, save it</button><button type="button" className="text-link" onClick={() => change((x) => takeHint(x, b.id, learn, false), "")}>No</button></div></section>}
+      {open && <BuyerScore b={b} d={d} now={now} />}
       {open && <Next b={b} d={d} now={now} me={me} doing={doing} setDoing={(x) => { setHome(undefined); setDoing(x); }} />}
       {open && (
         <>

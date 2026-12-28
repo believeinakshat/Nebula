@@ -2,15 +2,18 @@
 //   npm run logins            starts it together with Nebula on port 3001
 //   npm run logins -- --only  just the stand-in, with nothing kept afterwards (used by checks)
 // To join the platform team, sign up and open http://127.0.0.1:54321/staff?email=you@example.test
+// AI scoring needs a Claude key in ANTHROPIC_API_KEY. The checks use a pretend Claude instead.
 // Emails aren't sent. They show up at http://127.0.0.1:54321/inbox
 import { spawn } from "node:child_process";
 import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
-import { as, openDb } from "../tests/support/db.mjs";
+import { answer, toClaude, Told } from "../src/server/score.ts";
+import { as, asService, openDb } from "../tests/support/db.mjs";
+import { fakeClaude } from "../tests/support/claude.mjs";
 
-const PORT = 54321;
 const only = process.argv.includes("--only");
+const PORT = only ? 54322 : 54321; // checks never touch the accounts you try things with
 if (!only) mkdirSync(".local", { recursive: true });
 const db = await openDb(only ? undefined : ".local/db");
 const key = randomBytes(32);
@@ -66,6 +69,14 @@ const routes = {
   },
 };
 
+const claude = only ? toClaude("test", `http://127.0.0.1:${PORT}/claude`) : toClaude(process.env.ANTHROPIC_API_KEY);
+const desk = (token) => {
+  const uid = whose({ headers: { authorization: token } });
+  const get = (sql, args) => as(db, uid, `select public.${sql} as x`, args).then((r) => r[0].x, (e) => { throw e.code === "P0001" ? new Told(429, e.message) : e; });
+  return { load: () => get("load()"), scores: () => get("scores()"), open: (what) => get("score_open($1)", [what]),
+    save: (run, what, rows, spent) => asService(db, "select public.score_save($1, $2, $3, $4)", [run, what, JSON.stringify(rows), JSON.stringify(spent)]) };
+};
+
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const reply = (status, body, type = "application/json") => { res.writeHead(status, { "content-type": type, "access-control-allow-origin": "*", "access-control-allow-headers": "*, authorization, apikey, content-type, x-client-info, x-supabase-api-version", "access-control-allow-methods": "GET, POST, PUT", "access-control-expose-headers": "x-supabase-api-version" }); res.end(type === "text/html" ? body : JSON.stringify(body)); };
@@ -75,6 +86,11 @@ createServer(async (req, res) => {
     if (url.pathname === "/inbox") return reply(200, `<!doctype html><meta charset=utf-8><title>Test inbox</title><body style="font:16px system-ui;max-width:640px;margin:40px auto"><h1>Test inbox</h1><p>Emails Nebula would send. This page only exists on your computer.</p>${inbox.map((m) => `<p><b>${safe(m.to)}</b><br><a href="${safe(m.link)}">${m.type === "signup" ? "Confirm your email" : "Choose a new password"}</a></p>`).join("") || "<p>Nothing yet.</p>"}`, "text/html");
     if (url.pathname === "/staff") { await db.query("insert into public.staff select id from auth.users where email = $1 on conflict do nothing", [url.searchParams.get("email")]); return reply(200, { staff: url.searchParams.get("email") }); }
     let text = ""; for await (const part of req) text += part;
+    if (only && url.pathname === "/claude/v1/messages") { const x = fakeClaude(JSON.parse(text)); return reply(x.status, x.body); }
+    if (url.pathname === "/functions/v1/score") {
+      const r = await answer(new Request(url, { method: "POST", headers: { authorization: req.headers.authorization ?? "" }, body: text }), desk, claude);
+      return reply(r.status, await r.json());
+    }
     const body = text ? JSON.parse(text) : {};
     const uid = whose(req);
     if (url.pathname === "/auth/v1/verify") {
@@ -96,7 +112,8 @@ createServer(async (req, res) => {
     if (rpc) {
       const names = Object.keys(body);
       if (!names.every((n) => /^[a-z_]+$/.test(n))) throw new Refused(400, "PGRST100");
-      const rows = await as(db, uid, `select public.${rpc[1]}(${names.map((n, i) => `${n} => $${i + 1}`).join(", ")}) as x`, Object.values(body).map((v) => (typeof v === "object" ? JSON.stringify(v) : v)));
+      const run = only && req.headers.apikey === "test-secret" ? asService.bind(null, db) : as.bind(null, db, uid);
+      const rows = await run(`select public.${rpc[1]}(${names.map((n, i) => `${n} => $${i + 1}`).join(", ")}) as x`, Object.values(body).map((v) => (typeof v === "object" ? JSON.stringify(v) : v)));
       return reply(200, rows[0]?.x ?? null);
     }
     reply(404, { code: "PGRST202", message: "Not found" });

@@ -28,7 +28,7 @@
 .tile { border-radius: 20px; }
 .tile.call { background: var(--due-bg); } .tile.viewing { background: var(--warm-bg); } .tile.offer { background: var(--quiet-bg); } .tile.deal { background: var(--good-bg); }
 .avatar { box-shadow: 2px 3px 6px var(--fall), inset -2px -3px 4px var(--shade), inset 2px 2px 3px var(--lit); }
-.badge, .state { box-shadow: inset -1px -2px 3px var(--shade), inset 1px 1px 2px var(--lit); }
+.badge, .state, .rating { box-shadow: inset -1px -2px 3px var(--shade), inset 1px 1px 2px var(--lit); }
 
 /* Pressed-in places: things you type in, and grooves for bars */
 input:not([type="checkbox"]), textarea, .form select, .check, .report i, .hint, .note, .facts, .column, .week li, .funnel i, .steps i, .wait-bar { border-color: transparent; box-shadow: var(--dent); }

@@ -17,8 +17,16 @@ export async function openDb(folder) {
     await db.exec(STANDIN);
     await db.exec(readFileSync(new URL("../../supabase/setup.sql", import.meta.url), "utf8"));
   }
+  // Added later, so a database from before gets it too.
+  const scoring = await db.query("select to_regclass('public.buyer_scores') is null as missing");
+  if (scoring.rows[0].missing) {
+    await db.exec("do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$; grant usage on schema public to service_role;");
+    await db.exec(readFileSync(new URL("../../supabase/scoring.sql", import.meta.url), "utf8"));
+  }
   return db;
 }
+/** What only the scoring service may do. */
+export const asService = (db, sql, args = []) => db.transaction(async (tx) => { await tx.exec("set local role service_role"); return (await tx.query(sql, args)).rows; });
 /** Runs one query the way Supabase does for a signed-in person, or for a visitor without an account. */
 export const as = (db, uid, sql, args = []) => db.transaction(async (tx) => {
   await tx.query("select set_config('request.uid', $1, true)", [uid ?? ""]);

@@ -8,6 +8,7 @@ import { unplanned } from "@/lib/steps";
 import { change } from "@/lib/store";
 import { Avatar } from "./Avatar";
 import { many, Sheet, Title, type Page } from "./Bits";
+import { AgentScore, ScoreBar, ScoreTag } from "./Score";
 import { Icon } from "./Icon";
 import { ByAgent, Latest } from "./More";
 
@@ -28,7 +29,7 @@ function Share({ m, agency }: { m: Pick<Member, "name" | "email">; agency: strin
 }
 
 /** What one person may do. Changes work at once. */
-function Access({ m, d, me, onClose }: { m: Member; d: Data; me: Member; onClose: () => void }) {
+function Access({ m, d, me, now, onClose }: { m: Member; d: Data; me: Member; now: number; onClose: () => void }) {
   const theirs = d.buyers.filter((b) => b.agent === m.name && isOpen(b)).length;
   const online = useSession().at === "in";
   const locked = m.owner || m.name === me.name;
@@ -38,6 +39,7 @@ function Access({ m, d, me, onClose }: { m: Member; d: Data; me: Member; onClose
     <Sheet label={`${m.name}'s access`} side onClose={onClose}>
       <div className="who"><Avatar name={m.name} /><div><h2>{m.name}</h2><p className="soft small">{role(m)}, {many(theirs, "open buyer")}{m.email && <><br />{m.email}</>}</p></div></div>
       {online && m.state === "invited" && m.email && <Share m={m} agency={d.agency.name} />}
+      {m.state === "active" && !m.owner && <AgentScore m={m} d={d} now={now} />}
       <h3>What {m.name} can do</h3>
       {m.role === "admin" ? <p className="soft gap">{m.owner ? "The owner can do everything, and is the only one who can change the plan." : "Agency admins can do everything except change the plan."}</p> : (
         <ul className="switches">
@@ -67,7 +69,7 @@ export function Team({ d, now, me, go, open }: Page) {
   const used = seatsUsed(d.members);
   const picked = d.members.find((m) => m.name === who);
   const of = (n: number, goal: number) => <span className={n >= goal ? "good" : undefined}>{n} of {goal}</span>;
-  const HEADS = ["Person", "Role", "Open", "Gone quiet", "No next step", "Calls today", "Viewings, week", "Offers, week", "Deals"];
+  const HEADS = ["Person", "Role", ...(d.scores ? ["AI score"] : []), "Open", "Gone quiet", "No next step", "Calls today", "Viewings, week", "Offers, week", "Deals"];
   const invite = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -90,6 +92,7 @@ export function Team({ d, now, me, go, open }: Page) {
     <>
       <Title says={full ? "Every seat is taken. Pause someone or move to a bigger plan." : "Choose a person to change what they can do."} side={full ? <button type="button" className="btn main" onClick={() => go("plan")}>See plans</button> : <button type="button" className="btn main" onClick={() => { setError(""); setOn(true); }}><Icon name="plus" />Invite someone</button>}>{used} of {plan.seats} seats used</Title>
       <section className="card">
+        <ScoreBar d={d} now={now} me={me} what="agents" />
         <table className="team">
           <thead><tr>{HEADS.map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead>
           <tbody>
@@ -98,12 +101,12 @@ export function Team({ d, now, me, go, open }: Page) {
               const p = progress(d.buyers, m.name, now);
               const quiet = own.filter((b) => lookOf(b, now) === "quiet").length;
               const bare = unplanned(own, d).length;
-              const cells = m.owner || m.state !== "active" ? null : [own.length, quiet ? <span key="q" className="bad">{quiet}</span> : 0, bare ? <span key="n" className="bad">{bare}</span> : 0, of(p.calls, d.targets.calls), of(p.viewings, d.targets.viewings), of(p.offers, d.targets.offers), p.deals];
+              const cells = m.owner || m.state !== "active" ? null : [...(d.scores ? [<ScoreTag key="s" team s={d.scores.agents[m.name]} />] : []), own.length, quiet ? <span key="q" className="bad">{quiet}</span> : 0, bare ? <span key="n" className="bad">{bare}</span> : 0, of(p.calls, d.targets.calls), of(p.viewings, d.targets.viewings), of(p.offers, d.targets.offers), p.deals];
               return (
                 <tr key={m.name} onClick={() => setWho(m.name)}>
                   <th scope="row"><button type="button" onClick={(e) => { e.stopPropagation(); setWho(m.name); }}><Avatar name={m.name} />{m.name}</button></th>
                   <td data-head="Role">{role(m)}</td>
-                  {cells ? cells.map((cell, i) => <td key={i} data-head={HEADS[i + 2]}>{cell}</td>) : <td colSpan={7} className="soft rest">{m.owner ? "Runs the agency" : m.state === "invited" ? "Invited, not joined yet" : "Paused, can't sign in"}</td>}
+                  {cells ? cells.map((cell, i) => <td key={i} data-head={HEADS[i + 2]}>{cell}</td>) : <td colSpan={HEADS.length - 2} className="soft rest">{m.owner ? "Runs the agency" : m.state === "invited" ? "Invited, not joined yet" : "Paused, can't sign in"}</td>}
                 </tr>
               );
             })}
@@ -124,7 +127,7 @@ export function Team({ d, now, me, go, open }: Page) {
         </div>
       </section>
       <div className="halves"><ByAgent d={d} /><Latest buyers={d.buyers} now={now} open={open} n={5} /></div>
-      {picked && <Access m={picked} d={d} me={me} onClose={() => setWho(undefined)} />}
+      {picked && <Access m={picked} d={d} me={me} now={now} onClose={() => setWho(undefined)} />}
       {on && (
         <Sheet label="Invite someone" onClose={() => setOn(false)}>
           <form className="form" onSubmit={invite}>

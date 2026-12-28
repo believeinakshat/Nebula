@@ -554,3 +554,19 @@ dialog.side .sheet { flex: 1; overflow-y: auto; }
   .enter { padding-inline: 12px; font-size: 0.875rem; } .top:has(.enter) .viewer select { width: 112px; }
 }
 .name.shown small { max-width: none; }
+
+/* AI scores */
+.rating { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 11px; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.rating b { font-variant-numeric: tabular-nums; font-weight: 800; }
+.rating.is-high { color: var(--good); background: var(--good-bg); }
+.rating.is-mid { color: var(--due); background: var(--due-bg); }
+.rating.is-low { color: var(--quiet); background: var(--quiet-bg); }
+.rating.is-early { color: var(--soft); background: var(--sunk); }
+.score-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.score-bar .btn { flex: none; }
+.ai h3 { margin: 0; }
+.ai .btn { width: 100%; }
+.due-text { color: var(--due); }
+@media (max-width: 640px) { .buyers .stage { display: none; } }
+@media (min-width: 641px) and (max-width: 900px) { .team th, .team td { padding-inline: 4px; } .team { font-size: 0.875rem; } .team tbody th button { overflow-wrap: normal; } .team .avatar { display: none; } }
+@media (min-width: 641px) and (max-width: 699px) { .buyers .stage, .buyers thead th:nth-child(3), .team tr > :nth-child(2) { display: none; } }
