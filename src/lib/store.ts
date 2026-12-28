@@ -21,8 +21,8 @@ const keep = (data: Data) => {
 function load(now: number): Data {
   let saved: Data | null = null;
   try { saved = read(localStorage.getItem(KEY)); } catch { /* Storage can be blocked. */ }
-  // Sample people would all go quiet after a week away, so they start fresh each day.
-  const old = saved && !saved.mine && new Date(saved.saved).toDateString() !== new Date(now).toDateString();
+  // Sample people would all go quiet after a week away, so they start fresh each day. Copies from before AI scores do too.
+  const old = saved && !saved.mine && (!saved.scores || new Date(saved.saved).toDateString() !== new Date(now).toDateString());
   return saved && !old ? saved : sample(now);
 }
 const refresh = () => show({ ...(shot ?? { note: "", undo: null, kept: true }), data: load(Date.now()), now: Date.now() });
