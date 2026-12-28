@@ -1,0 +1,113 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { isOpen, lookOf, progress, type Data } from "@/lib/nebula";
+import { EVERYDAY, GRANTS, hasRoom, may, PLANS, seatsUsed, type Grant, type Member } from "@/lib/saas";
+import { change } from "@/lib/store";
+import { Avatar } from "./Avatar";
+import { many, Sheet, Title, type Page } from "./Bits";
+import { Icon } from "./Icon";
+
+export const GOALS = [["calls", "Calls today"], ["viewings", "Viewings this week"], ["offers", "Offers this week"]] as const;
+const role = (m: Member) => (m.owner ? "Owner" : m.role === "admin" ? "Agency admin" : "Agent");
+const set = (name: string, next: Partial<Member>) => (d: Data): Data => ({ ...d, members: d.members.map((m) => (m.name === name ? { ...m, ...next } : m)) });
+
+/** What one person may do. Changes work at once. */
+function Access({ m, d, me, onClose }: { m: Member; d: Data; me: Member; onClose: () => void }) {
+  const theirs = d.buyers.filter((b) => b.agent === m.name && isOpen(b)).length;
+  const locked = m.owner || m.name === me.name;
+  const done = (next: (d: Data) => Data, note: string) => { change(next, note); onClose(); };
+  const grant = (g: Grant) => change(set(m.name, { can: m.can.includes(g) ? m.can.filter((x) => x !== g) : [...m.can, g] }), "");
+  return (
+    <Sheet label={`${m.name}'s access`} side onClose={onClose}>
+      <div className="who"><Avatar name={m.name} /><div><h2>{m.name}</h2><p className="soft small">{role(m)}, {many(theirs, "open buyer")}</p></div></div>
+      <h3>What {m.name} can do</h3>
+      {m.role === "admin" ? <p className="soft gap">{m.owner ? "The owner can do everything, and is the only one who can change the plan." : "Agency admins can do everything except change the plan."}</p> : (
+        <ul className="switches">
+          {(Object.keys(GRANTS) as Grant[]).map((g) => <li key={g}><label><span>{GRANTS[g]}</span><input type="checkbox" role="switch" checked={may(m, g)} onChange={() => grant(g)} /></label></li>)}
+        </ul>
+      )}
+      {locked ? <p className="hint gap">{m.owner ? "The owner always keeps full access, so the agency can't lock itself out." : "Ask another admin to change your own access."}</p> : (
+        <div className="acts gap">
+          {m.state === "invited" && <button type="button" className="btn main" onClick={() => done(set(m.name, { state: "active" }), `${m.name} joined the team.`)}>Accept as {m.name}</button>}
+          {m.state === "active" && <button type="button" className="btn" onClick={() => done(set(m.name, { role: m.role === "admin" ? "agent" : "admin" }), m.role === "admin" ? `${m.name} is an agent now.` : `${m.name} is an agency admin now.`)}>{m.role === "admin" ? "Make agent" : "Make agency admin"}</button>}
+          {m.state === "paused"
+            ? <button type="button" className="btn" disabled={!hasRoom(d.members, d.agency.plan)} onClick={() => done(set(m.name, { state: "active" }), `${m.name} is back.`)}>Turn access on</button>
+            : <button type="button" className="btn" onClick={() => done((x) => ({ ...set(m.name, { state: "paused" })(x), buyers: x.buyers.map((b) => (b.agent === m.name && isOpen(b) ? { ...b, agent: null } : b)) }), theirs ? `${m.name} is paused. ${many(theirs, "buyer needs", "buyers need")} an agent.` : `${m.name} is paused.`)}>{m.state === "invited" ? "Cancel invite" : "Pause access"}</button>}
+        </div>
+      )}
+      {m.state === "active" && !locked && theirs > 0 && <p className="soft small gap">Pausing frees a seat. {m.name}&apos;s open buyers go back to &quot;No agent&quot;, and the work stays in {m.name}&apos;s name.</p>}
+    </Sheet>
+  );
+}
+
+export function Team({ d, now, me, go }: Page) {
+  const [who, setWho] = useState<string>();
+  const [on, setOn] = useState(false);
+  const plan = PLANS[d.agency.plan];
+  const used = seatsUsed(d.members);
+  const picked = d.members.find((m) => m.name === who);
+  const of = (n: number, goal: number) => <span className={n >= goal ? "good" : undefined}>{n} of {goal}</span>;
+  const HEADS = ["Person", "Role", "Open", "Gone quiet", "Calls today", "Viewings, week", "Offers, week", "Deals"];
+  const invite = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const field = e.currentTarget.elements.namedItem("person") as HTMLInputElement;
+    const name = field.value.trim();
+    if (!name || d.members.some((m) => m.name.toLowerCase() === name.toLowerCase())) { field.setCustomValidity(name ? "That name is taken." : "Type a name first."); field.reportValidity(); return; }
+    change((x) => ({ ...x, mine: true, members: [...x.members, { name, role: form.get("role") === "admin" ? "admin" : "agent", owner: false, state: "invited", can: [...EVERYDAY] }] }), `${name} is invited.`);
+    setOn(false);
+  };
+  const aim = (key: (typeof GOALS)[number][0], by: number) => change((x) => ({ ...x, targets: { ...x.targets, [key]: Math.min(99, Math.max(1, x.targets[key] + by)) } }), "");
+  const full = !hasRoom(d.members, d.agency.plan);
+  return (
+    <>
+      <Title says={full ? "Every seat is taken. Pause someone or move to a bigger plan." : "Choose a person to change what they can do."} side={full ? <button type="button" className="btn main" onClick={() => go("plan")}>See plans</button> : <button type="button" className="btn main" onClick={() => setOn(true)}><Icon name="plus" />Invite someone</button>}>{used} of {plan.seats} seats used</Title>
+      <section className="card">
+        <table className="team">
+          <thead><tr>{HEADS.map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead>
+          <tbody>
+            {d.members.map((m) => {
+              const own = d.buyers.filter((b) => b.agent === m.name && isOpen(b));
+              const p = progress(d.buyers, m.name, now);
+              const quiet = own.filter((b) => lookOf(b, now) === "quiet").length;
+              const cells = m.owner || m.state !== "active" ? null : [own.length, quiet ? <span key="q" className="bad">{quiet}</span> : 0, of(p.calls, d.targets.calls), of(p.viewings, d.targets.viewings), of(p.offers, d.targets.offers), p.deals];
+              return (
+                <tr key={m.name} onClick={() => setWho(m.name)}>
+                  <th scope="row"><button type="button" onClick={(e) => { e.stopPropagation(); setWho(m.name); }}><Avatar name={m.name} />{m.name}</button></th>
+                  <td data-head="Role">{role(m)}</td>
+                  {cells ? cells.map((cell, i) => <td key={i} data-head={HEADS[i + 2]}>{cell}</td>) : <td colSpan={6} className="soft rest">{m.owner ? "Runs the agency" : m.state === "invited" ? "Invited, not joined yet" : "Paused, can't sign in"}</td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+      <section className="card">
+        <h2>Targets for each agent</h2>
+        <div className="aims">
+          {GOALS.map(([key, name]) => (
+            <div className="step" key={key}>
+              <span id={`goal-${key}`}>{name}</span>
+              <button type="button" className="round" onClick={() => aim(key, -1)} aria-label={`Fewer ${name.toLowerCase()}`}>−</button>
+              <output aria-labelledby={`goal-${key}`}>{d.targets[key]}</output>
+              <button type="button" className="round" onClick={() => aim(key, 1)} aria-label={`More ${name.toLowerCase()}`}>+</button>
+            </div>
+          ))}
+        </div>
+      </section>
+      {picked && <Access m={picked} d={d} me={me} onClose={() => setWho(undefined)} />}
+      {on && (
+        <Sheet label="Invite someone" onClose={() => setOn(false)}>
+          <form className="form" onSubmit={invite}>
+            <h2>Invite someone</h2>
+            <label className="field">Name<input name="person" maxLength={20} required autoComplete="off" onInput={(e) => e.currentTarget.setCustomValidity("")} /></label>
+            <label className="field">Role<select name="role"><option value="agent">Agent</option><option value="admin">Agency admin</option></select></label>
+            <p className="soft small">This is a demo, so no email goes out. Open the person afterwards to accept the invite for them.</p>
+            <div className="acts"><button type="submit" className="btn main">Invite</button><button type="button" className="btn" onClick={() => setOn(false)}>Cancel</button></div>
+          </form>
+        </Sheet>
+      )}
+    </>
+  );
+}
