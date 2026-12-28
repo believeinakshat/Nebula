@@ -49,8 +49,8 @@ export function Play() {
       </ul>
       {!running && (
         <div className="cover"><div className="card">
-          <h2>{over ? `${game.deals} ${game.deals === 1 ? "deal" : "deals"}, ${game.lost} lost` : "Customers fade when nobody calls"}</h2>
-          <p>{over ? (game.lost ? `Your best is ${top}. Call as soon as it says Call now.` : `Nobody was forgotten. Your best is ${top}.`) : "Tap a customer when it says Call now. Four good calls make a deal."}</p>
+          <h2>{over ? `${game.deals} ${game.deals === 1 ? "deal" : "deals"}, ${game.lost} lost` : "They won't wait forever"}</h2>
+          <p>{over ? (game.lost ? `Your best is ${top}. Call as soon as it says Call now.` : `Nobody was forgotten. Your best is ${top}.`) : "When you see Call now, tap that customer. Call four times and you've got a deal."}</p>
           <button type="button" className="btn main" onClick={start}>{over ? "Play again" : "Start"}</button>
         </div></div>
       )}

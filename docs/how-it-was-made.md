@@ -1,6 +1,6 @@
 # How Sila was made
 
-It remembers who you forgot to call.
+Who were you supposed to call today?
 
 | | |
 |---|---|
@@ -11,24 +11,24 @@ It remembers who you forgot to call.
 
 ## The idea
 
-It's easy to lose a customer because nobody called them back. Not on purpose. The day was busy and the name was in somebody's notebook.
+You meant to call them back. Then the day got busy, and by the time you remembered, they'd bought from someone else.
 
-So Sila keeps the list. If you sell, it tells you who to call and why. If you run the team, it shows who is being forgotten while there's still time to call.
+Sila keeps track so you don't have to. Open it and you'll see who to call and why. If you run the team, you'll also see who's still waiting, while there's time to do something about it.
 
 ## How it got here
 
-1. **Started as a scoreboard.** The first version was called Nebula. It gave estate agents points for calls and meetings. Fun, but points don't call anyone back.
-2. **Threw it out and asked a better question.** Not "who worked hardest?" but "who is waiting for us?" That became one list for the day, with the next thing always on top.
-3. **Made every suggestion explain itself.** When a product fits a customer, you see what fits, what doesn't and what nobody has asked yet.
-4. **Gave everyone their own view.** Salespeople see their own customers. Admins see the company and decide who can do what. The platform team sees totals, never a customer's name.
-5. **Added accounts and AI scores.** Real logins, with the access rules inside the database. Claude can score each customer and say why. Both are built and tested on my laptop, but not switched on here yet.
-6. **Opened the door to everyone.** It only spoke real estate. Now each company picks its type, and Sila changes its words and its matching to suit.
+1. **It started as a points game.** The first version was called Nebula. Estate agents got points for calls and meetings. It was fun, but you could be winning and still forget a customer.
+2. **Then I started again.** I dropped the points and built one list for the day. Whoever needs you most is at the top.
+3. **Suggestions had to give a reason.** Sila doesn't just say a product suits someone. It shows what fits, what doesn't, and what you still need to ask.
+4. **Everyone got their own view.** Salespeople see their own customers. Admins see the whole company and choose who can do what. The platform team only sees totals, never a customer's name.
+5. **Accounts and AI scores came next.** People can have real logins, and the database itself checks what each person is allowed to see. Claude can score a customer and say why. I've built and tested both on my laptop, but they're not switched on here yet.
+6. **It stopped being just for real estate.** Any business can lose track of a customer. So now you pick your type of business, and the words and suggestions change to match.
 
 ## Ideas that didn't make it
 
-- **A star map of customers.** Fading stars for forgotten people. Poetic, but a list is quicker when the phone is ringing.
-- **The leaderboard.** It rewarded being busy. A customer doesn't care who's on top.
-- **The name Nebula.** A cloud of dust in space. Sila says what the thing is for.
+- **The star map.** Every customer was a star, and the forgotten ones faded. It looked nice. It was also a slow way to find out who to call.
+- **The leaderboard.** It showed who was busiest. It didn't show who was still waiting for a call.
+- **The name Nebula.** It's a cloud in space, which tells you nothing about the app. Sila means connection, and that's what it's for.
 
 ## Colours and look
 
@@ -43,7 +43,7 @@ So Sila keeps the list. If you sell, it tells you who to call and why. If you ru
 | Green | `#16DB93` | In touch |
 | Rose | `#E43F6F` | Gone quiet |
 
-Two people, and two hooks holding on to each other. Together they make an S. Font: Manrope.
+Two hooks holding on to each other, with a dot for each person. Together they make an S. Font: Manrope.
 
 ## Tools
 
@@ -58,9 +58,9 @@ Product thinking, Workflow design, Access and roles, Database rules, AI prompts,
 
 ## Good to know
 
-- The people, companies and prices in the demo are made up, and it saves only in your browser.
-- The AI scores in the demo were written in advance as examples. A score is an opinion, not a proven chance.
-- Three days for a call and seven for "gone quiet" are rules of thumb, not research.
+- The people, companies and prices in the demo are made up. Anything you change stays in your browser.
+- The AI scores in the demo are examples written in advance. Even a real score is only an opinion, so don't treat it as a promise.
+- Sila says to call after three days, and calls a customer "gone quiet" after seven. Those numbers are my rule of thumb, not research.
 
 ---
 
