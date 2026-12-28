@@ -1,0 +1,84 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { dueIn, isOpen, type Data, type Task } from "@/lib/crm";
+import { change } from "@/lib/store";
+import { tradeOf } from "@/lib/trade";
+import { dayFrom, upper } from "@/lib/words";
+import { many, Sheet, Title, type Page } from "./Bits";
+import { mine } from "./Buyers";
+import { Icon } from "./Icon";
+import { Week } from "./More";
+import { myViewings, ViewingList } from "./Viewings";
+
+const day = (at: number) => new Date(at).toLocaleDateString("en-CA");
+/** Tasks for this person. Admins see the whole team's. */
+export const myTasks = ({ d, me }: Pick<Page, "d" | "me">) => (me.role === "admin" ? d.tasks : d.tasks.filter((t) => t.by === me.name));
+
+export function AddTask({ d, me, now, buyer, onDone }: Pick<Page, "d" | "me" | "now"> & { buyer?: string; onDone: () => void }) {
+  const t = tradeOf(d.agency);
+  const choices = mine({ d, me }).filter(isOpen);
+  const save = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const field = e.currentTarget.elements.namedItem("what") as HTMLInputElement;
+    const what = field.value.trim();
+    if (!what) { field.setCustomValidity("Please fill this in."); field.reportValidity(); return; }
+    const who = buyer ?? String(form.get("buyer"));
+    const by = d.buyers.find((b) => b.id === who)?.agent ?? me.name;
+    const due = new Date(`${form.get("due")}T00:00`).getTime();
+    change((x) => ({ ...x, tasks: [...x.tasks, { id: crypto.randomUUID(), buyer: who, what, due, done: false, by }] }), by === me.name ? "Task added." : `Task added for ${by}.`);
+    onDone();
+  };
+  return (
+    <form className="form" onSubmit={save}>
+      {!buyer && <h2>New task</h2>}
+      {!buyer && <label className="field">{upper(t.buyer)}<select name="buyer">{choices.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
+      <label className="field">What needs doing?<input name="what" maxLength={60} required autoComplete="off" placeholder={t.taskHint} onInput={(e) => e.currentTarget.setCustomValidity("")} /></label>
+      <label className="field">By when?<input name="due" type="date" required min={day(now)} defaultValue={day(now)} /></label>
+      <div className="acts"><button type="submit" className="btn main">Add task</button><button type="button" className="btn" onClick={onDone}>Cancel</button></div>
+    </form>
+  );
+}
+
+export function TaskList({ tasks, d, now, me, open }: { tasks: Task[] } & Page) {
+  const tick = (t: Task) => change((x: Data) => ({ ...x, tasks: x.tasks.map((y) => (y.id === t.id ? { ...y, done: !t.done } : y)) }), t.done ? "Back on the list." : "Done.");
+  return (
+    <ul className="tasks">
+      {tasks.map((t) => {
+        const when = dueIn(t, now);
+        const name = d.buyers.find((b) => b.id === t.buyer)!.name;
+        return (
+          <li key={t.id} className={t.done ? "ticked" : undefined}>
+            <label><input type="checkbox" checked={t.done} onChange={() => tick(t)} /><span>{t.what}<small className={when === "late" && !t.done ? "bad" : undefined}>{when === "late" ? "Late" : when === "today" ? "Today" : new Date(t.due).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}{me.role === "admin" ? `, ${t.by}` : ""}</small></span></label>
+            <button type="button" className="text-link" onClick={() => open(t.buyer)}>{name}</button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** What's coming up. Today's work for a salesperson lives on the Today page. */
+export function Tasks(page: Page) {
+  const { d, me, now } = page;
+  const [on, setOn] = useState(false);
+  const w = tradeOf(d.agency);
+  const views = myViewings(d, me);
+  const list = [...myTasks(page)].sort((a, b) => a.due - b.due);
+  const live = list.filter((t) => !t.done);
+  const done = list.filter((t) => t.done);
+  const soon = [...live.map((t) => t.due), ...views.map((v) => v.at)].filter((at) => at < dayFrom(now, 7)).length;
+  return (
+    <>
+      <Title says={`Tap anything to open the ${w.buyer}.`} side={mine(page).some(isOpen) && <button type="button" className="btn main" onClick={() => setOn(true)}><Icon name="plus" />Add task</button>}>{soon ? `${many(soon, "plan")} for the next 7 days` : "Nothing planned this week"}</Title>
+      <Week {...page} />
+      <div className="halves">
+        <section className="card"><h2>Tasks</h2>{live.length ? <TaskList {...page} tasks={live} /> : <p className="soft gap">No tasks waiting.</p>}
+          {done.length > 0 && <details className="matters"><summary>Done ({done.length})</summary><TaskList {...page} tasks={done} /></details>}</section>
+        <section className="card"><h2>{upper(w.visits)}</h2>{views.length ? <ViewingList {...page} list={views} /> : <p className="soft gap">Nothing booked. Open a {w.buyer} to book one.</p>}</section>
+      </div>
+      {on && <Sheet label="New task" onClose={() => setOn(false)}><AddTask d={d} me={me} now={now} onDone={() => setOn(false)} /></Sheet>}
+    </>
+  );
+}

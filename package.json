@@ -1,38 +1,33 @@
 {
-  "name": "sales-leaderboard",
-  "version": "1.0.0",
+  "name": "sila",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "logins": "node --no-warnings scripts/logins.mjs",
+    "server": "node scripts/server.mjs",
     "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "export": "node scripts/export.mjs",
+    "test": "node --experimental-strip-types --no-warnings --test tests/*.test.*",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests scripts"
   },
   "dependencies": {
-    "@radix-ui/react-slot": "^1.0.2",
-    "canvas-confetti": "^1.9.3",
-    "class-variance-authority": "^0.7.0",
-    "clsx": "^2.1.1",
-    "framer-motion": "^11.0.0",
-    "lucide-react": "^0.441.0",
-    "next": "14.1.0",
-    "react": "18.2.0",
-    "react-dom": "18.2.0",
-    "recharts": "^2.12.7",
-    "sonner": "^1.5.0",
-    "tailwind-merge": "^2.2.1",
-    "xlsx": "^0.18.5"
+    "@supabase/supabase-js": "^2.121.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/canvas-confetti": "^1.9.0",
-    "@types/node": "^20.11.0",
-    "@types/react": "^18.2.37",
-    "@types/react-dom": "^18.2.15",
-    "autoprefixer": "^10.4.16",
-    "eslint": "^8.56.0",
-    "eslint-config-next": "14.1.0",
-    "postcss": "^8.4.35",
-    "tailwindcss": "^3.4.1",
-    "typescript": "^5.3.3"
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@electric-sql/pglite": "^0.6.4",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
   }
 }
