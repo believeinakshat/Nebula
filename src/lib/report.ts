@@ -27,9 +27,9 @@ export function toCsv(d: Data, buyers: Buyer[], now: number) {
   const t = tradeOf(d.agency);
   const rows = buyers.map((b) => {
     const next = nextOf(b, d);
-    return [b.name, wantsOf(b), b.value || "Not asked", b.source, has(b, "lost") ? "Not buying" : t.stages[stageOf(b)], b.agent ?? t.loose, day(lastAt(b)), daysQuiet(b, now), next?.what ?? (isOpen(b) ? "None" : ""), next ? day(next.due) : ""];
+    return [b.name, b.phone ?? "", b.email ?? "", wantsOf(b), b.value || "Not asked", b.source, has(b, "lost") ? "Not buying" : t.stages[stageOf(b)], b.agent ?? t.loose, day(lastAt(b)), daysQuiet(b, now), next?.what ?? (isOpen(b) ? "None" : ""), next ? day(next.due) : ""];
   });
-  return [[upper(t.buyer), "Looking for", "Budget (AED)", "Source", "Stage", upper(t.seller), "Last contact", "Days since", "Next step", "By"], ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
+  return [[upper(t.buyer), "Phone", "Email", "Looking for", "Budget (AED)", "Source", "Stage", upper(t.seller), "Last contact", "Days since", "Next step", "By"], ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
 }
 /** What just happened, newest first. */
 export function latest(buyers: Buyer[], n: number, t: Trade) {

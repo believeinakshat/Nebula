@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { stateName, titleOf, wantsOf } from "@/lib/match";
+import { digits } from "@/lib/people";
 import { tradeOf } from "@/lib/trade";
 import { price } from "@/lib/words";
 import { Avatar } from "./Avatar";
@@ -27,7 +28,7 @@ export function Find({ d, me, go, open, pages }: Pick<Page, "d" | "me" | "go" | 
   const t = tradeOf(d.agency);
   const people = mine({ d, me });
   const found = [
-    ...people.filter((b) => hit(`${b.name} ${wantsOf(b)}`)).map((b) => ({ id: b.id, icon: <Avatar name={b.name} />, name: b.name, says: wantsOf(b), run: () => open(b.id) })),
+    ...people.filter((b) => hit(`${b.name} ${wantsOf(b)} ${b.email ?? ""} ${b.phone ? `${b.phone} ${digits(b.phone)}` : ""}`)).map((b) => ({ id: b.id, icon: <Avatar name={b.name} />, name: b.name, says: wantsOf(b), run: () => open(b.id) })),
     ...d.listings.filter((l) => words.length && hit(`${titleOf(l)} ${l.home}`)).map((l) => ({ id: l.id, icon: <span className="avatar"><Icon name={t.icon} size={18} /></span>, name: titleOf(l), says: `${price(l.price)}, ${stateName(l.state, t).toLowerCase()}`, run: () => go(`listings/${l.id}`) })),
     ...pages.filter(([, name]) => words.length && hit(name)).map(([id, name]) => ({ id, icon: <span className="avatar"><Icon name="next" size={18} /></span>, name, says: "Page", run: () => go(id) })),
   ].slice(0, 8);

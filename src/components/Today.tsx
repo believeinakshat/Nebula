@@ -10,6 +10,7 @@ import { tradeOf } from "@/lib/trade";
 import { dayFrom } from "@/lib/words";
 import { Funnel, many, Stat, Title, type Page } from "./Bits";
 import { AddBuyer, LogTiles, planCall } from "./Buyers";
+import { Reach } from "./Contact";
 import { Activity } from "./Home";
 import { Icon } from "./Icon";
 import { NoHome, Offers } from "./More";
@@ -44,7 +45,7 @@ function Now({ x, d, me, now, open }: { x: Todo } & Page) {
       <p className="soft">{x.says}</p>
       {x.kind !== "new" && <p className="soft small">Wants: {wantsOf(b)}</p>}
       {x.kind === "new" && <><ul className="brief">{summary(b, d, now).map((s) => <li key={s}>{s}</li>)}</ul><button type="button" className="btn main" onClick={read}>Got it</button></>}
-      {x.kind === "call" && <><p className="mid small"><b>What happened?</b></p><LogTiles b={b} t={t} me={me} /><button type="button" className="btn" onClick={() => planCall(b, me, now, 1, "tomorrow", "No answer.")}>No answer, try tomorrow</button></>}
+      {x.kind === "call" && <><Reach b={b} /><p className="mid small"><b>What happened?</b></p><LogTiles b={b} t={t} me={me} /><button type="button" className="btn" onClick={() => planCall(b, me, now, 1, "tomorrow", "No answer.")}>No answer, try tomorrow</button></>}
       {x.kind === "task" && <div className="acts mid"><button type="button" className="btn main" onClick={() => task({ done: true }, "Done.")}>Done</button><button type="button" className="btn" onClick={() => task({ due: dayFrom(now, 1) }, `${dueIn(x.t, now) === "late" ? "Moved" : "Put off"} to tomorrow.`)}>Move to tomorrow</button></div>}
       {x.kind === "viewing" && <p className="soft small">Sila asks how it went afterwards.</p>}
       {x.kind === "next" && (book ? <BookViewing b={b} d={d} me={me} now={now} onDone={() => setBook(false)} /> : (

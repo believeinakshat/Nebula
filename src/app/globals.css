@@ -580,3 +580,32 @@ dialog.side .sheet { flex: 1; overflow-y: auto; }
 @media (min-width: 1181px) and (max-width: 1420px) { .top:has(.pills a:nth-child(7)) { flex-wrap: wrap; } .top:has(.pills a:nth-child(7)) .name { margin-right: auto; } .top:has(.pills a:nth-child(7)) .pills { order: 9; width: 100%; justify-content: center; } }
 @media (min-width: 1181px) and (max-width: 1500px) { .top { gap: 10px; } .top .pills { flex-wrap: nowrap; gap: 4px; } .top .pills > * { padding: 0 11px; } }
 @media (min-width: 641px) and (max-width: 760px) { .team th, .team td { padding-inline: 2px; } }
+
+/* Contact details, lists, offers and the page a customer sees */
+.reach { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 2px; }
+.reach .btn { flex: 1 1 auto; padding-inline: 12px; }
+.reach svg { color: var(--link); }
+.now-in .reach { justify-content: center; margin: 4px 0; }
+.pick { cursor: pointer; }
+.pick:focus-within { outline: 3px solid var(--link); outline-offset: 2px; }
+.form .hint { margin: 0; }
+.found b, .found small, .record b, .record small { display: block; }
+.found small, .record small { color: var(--soft); overflow-wrap: anywhere; }
+.record span:last-child { flex: none; }
+.sale .pair { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 0.9375rem; font-weight: 600; }
+.sale .pair select { width: 156px; }
+.sale .head { min-height: 40px; margin-top: 8px; }
+.sale .head h3 { margin: 0; }
+.sale .row { margin-top: 4px; align-items: center; }
+.prices { font-size: 0.875rem; }
+.prices summary { font-size: 0.875rem; }
+dialog.whole { width: min(860px, 100% - 16px); max-height: calc(100dvh - 16px); }
+.whole .sheet { padding: 28px; }
+.whole .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); margin-top: 14px; }
+@media (max-width: 640px) { dialog.whole { width: 100%; height: calc(100dvh - 20px); max-height: none; } .whole .sheet { padding: 20px; } }
+.choice h3 { margin-top: 8px; }
+.choice > svg { color: var(--link); }
+.when { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 18px; }
+.when .field { flex: 1 1 180px; }
+/* The customer may be looking at this screen, so nothing behind it shows. */
+dialog.whole::backdrop { background: var(--back); }

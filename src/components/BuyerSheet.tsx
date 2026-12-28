@@ -10,15 +10,18 @@ import { ago, dayFrom, daysBetween, lower, price, upper } from "@/lib/words";
 import { Avatar } from "./Avatar";
 import { Sheet, Steps, type Page } from "./Bits";
 import { LogTiles, planCall, record, sellers } from "./Buyers";
+import { Choose } from "./Choose";
+import { EditContact, Reach, SamePerson } from "./Contact";
 import { Icon } from "./Icon";
 import { EditNeeds, Reasons, Wishes } from "./Homes";
 import { NoteBox } from "./Note";
+import { Sale } from "./Sale";
 import { BuyerScore } from "./Score";
 import { AddTask } from "./Tasks";
 import { BookViewing, HowWas, outcome } from "./Viewings";
 
 const said = (t: Trade): Record<Kind, string> => ({ new: "New enquiry", call: "Call", viewing: upper(t.visit), offer: "Offer", deal: "Deal done", lost: "Not buying any more" });
-type Doing = "task" | "view" | "wait" | "wish" | "note" | "left";
+type Doing = "contact" | "choose" | "task" | "view" | "wait" | "wish" | "note" | "left";
 
 /** Everything open for one buyer. Plans take one tap, because a step nobody writes down gets forgotten. */
 function Next({ b, d, now, me, doing, setDoing }: { b: Buyer; doing?: Doing; setDoing: (x?: Doing) => void } & Pick<Page, "d" | "now" | "me">) {
@@ -54,13 +57,16 @@ export function BuyerSheet({ b, d, now, me, onClose }: { b: Buyer; onClose: () =
   const give = (agent: string | null) => change((x, at) => assign(x, b.id, agent, at), agent ? `${b.name} is with ${agent} now, plans included.` : t.areas ? `${b.name} has no agent now.` : `Nobody looks after ${b.name} now.`);
   const [all, setAll] = useState(false);
   const read = () => change((x) => ({ ...x, buyers: x.buyers.map((y) => (y.id === b.id ? { ...y, handed: null } : y)) }), "");
-  const story = [...b.log.map((e, i) => ({ at: e.at, i, name: SAID[e.kind], by: e.by, more: e.why })), ...b.notes.map((n, i) => ({ at: n.at, i: i + 0.5, name: "Note", by: n.by, more: n.text })),
-    ...d.viewings.filter((v) => v.buyer === b.id && (v.said || v.state === "missed")).map((v) => ({ at: v.at, i: 99, name: titleIn(d, v), by: v.by, more: v.said ? `${outcome(v.said, t)}${v.why ? `, ${lower(v.why)}` : ""}` : "didn't show up" }))].sort((x, y) => y.at - x.at || y.i - x.i);
+  const story = [...b.log.map((e, i) => ({ at: e.at, i, name: SAID[e.kind], by: e.by, more: e.why ?? (e.amount !== undefined ? price(e.amount) : undefined) })), ...b.notes.map((n, i) => ({ at: n.at, i: i + 0.5, name: "Note", by: n.by, more: n.text })),
+    ...d.viewings.filter((v) => v.buyer === b.id && (v.said || v.state === "missed")).map((v) => ({ at: v.at, i: 99, name: titleIn(d, v), by: v.by, more: v.said ? `${outcome(v.said, t)}${v.why ? `, ${lower(v.why)}` : ""}` : "didn't show up" })),
+    ...Object.entries(b.picks ?? {}).flatMap(([id, p]) => { const l = d.listings.find((x) => x.id === id); return l ? [{ at: p.at, i: 50, name: titleOf(l), by: b.name, more: p.said === "yes" ? "picked it from the list" : `said no from the list${p.why ? `, ${lower(p.why)}` : ""}` }] : []; })].sort((x, y) => y.at - x.at || y.i - x.i);
   return (
     <Sheet label={b.name} side onClose={onClose} foot={open && doing !== "note" && (
       <div className="log"><p><b>What happened?</b><button type="button" className="text-link" onClick={() => setDoing("note")}><Icon name="note" size={16} />Type a note instead</button></p><LogTiles b={b} t={t} me={me} /></div>
     )}>
       <div className="who"><Avatar name={b.name} /><div><h2>{b.name}</h2><p className="soft small">{wantsOf(b)}</p></div></div>
+      {doing === "contact" ? <EditContact b={b} onDone={() => setDoing(undefined)} /> : <><Reach b={b} /><button type="button" className="text-link" onClick={() => setDoing("contact")}>{b.phone || b.email ? "Change contact details" : "Add a phone or email"}</button></>}
+      <SamePerson b={b} d={d} me={me} />
       <div className="stage-line"><Steps stage={stageOf(b)} /><b>{has(b, "lost") ? "Finished" : t.stages[stageOf(b)]}</b></div>
       <p className={`why ${lookIn(b, d, now)}`}>{whyIn(b, d, now)}.</p>
       {b.handed && b.agent === me.name && (
@@ -70,14 +76,15 @@ export function BuyerSheet({ b, d, now, me, onClose }: { b: Buyer; onClose: () =
         : due && <section className="tint-box"><HowWas key={due.id} v={due} name={b.name} d={d} me={me} /></section>}
       {learn && <section className="hint learn"><p>{b.name} said no to {learn.home}: {lower(learn.why)}. Save &quot;{learn.name}&quot; as {learn.feel === "avoid" ? "something to avoid" : "a must-have"}?</p><div className="acts"><button type="button" className="btn" onClick={() => change((x) => takeHint(x, b.id, learn, true), `${b.name}'s wishes saved.`)}>Yes, save it</button><button type="button" className="text-link" onClick={() => change((x) => takeHint(x, b.id, learn, false), "")}>No</button></div></section>}
       {open && <BuyerScore b={b} d={d} now={now} />}
+      <Sale b={b} d={d} me={me} now={now} />
       {open && <Next b={b} d={d} now={now} me={me} doing={doing} setDoing={(x) => { setHome(undefined); setDoing(x); }} />}
       {open && (
         <>
-          <h3>{upper(t.items)} that fit</h3>
+          <div className="head"><h3>{upper(t.items)} that fit</h3>{homes.length > 0 && <button type="button" className="text-link" onClick={() => setDoing("choose")}>Let {b.name} choose</button>}</div>
           {homes.length === 0 && <p className="soft gap">Nothing on offer fits right now.</p>}
           <ul className="homes">
             {homes.map((m) => (
-              <li key={m.it.id}><div className="head"><b>{titleOf(m.it)}</b><b>{price(m.it.price)}</b></div><Reasons fit={m} stale={m.stale} />
+              <li key={m.it.id}><div className="head"><b>{titleOf(m.it)}</b><b>{price(m.it.price)}</b></div><Reasons fit={m} stale={m.stale} />{b.picks?.[m.it.id] && <p className="good small">{b.name} likes this one</p>}
                 {home === m.it.id ? <BookViewing b={b} d={d} me={me} now={now} home={m.it.id} onDone={() => setHome(undefined)} /> : !booked(d, b.id).some((v) => v.listing === m.it.id) ? <button type="button" className="text-link" aria-label={`Book a ${t.visit} ${t.areas ? "of" : "about"} ${titleOf(m.it)}`} onClick={() => { setDoing(undefined); setHome(m.it.id); }}>Book a {t.visit}</button> : <p className="good small">{upper(t.visit)} booked</p>}</li>
             ))}
           </ul>
@@ -104,6 +111,7 @@ export function BuyerSheet({ b, d, now, me, onClose }: { b: Buyer; onClose: () =
       {open && (doing === "left"
         ? <><h3>Why did {b.name} stop?</h3><div className="chips">{t.left.map((why) => <button key={why} type="button" className="btn" onClick={() => { record(t, b, "lost", me.name, why); onClose(); }}>{why}</button>)}<button type="button" className="text-link" onClick={() => setDoing(undefined)}>Back</button></div></>
         : <button type="button" className="text-link" onClick={() => setDoing("left")}>Not buying any more</button>)}
+      {doing === "choose" && <Choose b={b} d={d} me={me} now={now} onClose={() => setDoing(undefined)} />}
     </Sheet>
   );
 }

@@ -38,9 +38,16 @@ One admin is the owner. Only the owner can change the plan, and nobody can remov
 - **Log once.** A call, meeting or offer moves the deal, fills the person's targets and updates the team page.
 - **Nobody is forgotten.** A call is due after 3 days without contact, and a customer has gone quiet after 7. A new enquiry needs a call the same day. These are rules of thumb, not research. Someone with a call or meeting already planned isn't flagged.
 - **Every customer has a next step.** Plan a call, a task or a meeting, or say why you're waiting. Customers without one get their own list.
+- **Contact in one tap.** Call, WhatsApp and Email open in your own apps. Sila doesn't send anything itself.
+- **The same person isn't added twice.** Sila compares phone numbers, emails and names while you type. An admin can put two entries together, and nothing logged for either is lost. It never does that on its own.
+- **Bring in a list.** Choose a CSV file or paste rows from a spreadsheet. You see what was understood, and who was left out, before anything is added.
+- **New customers get shared out.** They go to whoever has the fewest open customers, or to the person you pick.
+- **Customers can choose.** Hand them the screen and they say yes or no to each product and ask for a time. They don't see budgets, scores or notes. It works on your own device, not yet as a link you can send.
+- **Offers have a history.** Each offer keeps its amount, date and name. A list shows what's left before the sale is finished, and you can write your own steps.
+- **Hoped-for money stays apart from earned money.** The overview shows what open offers could bring in, by the month someone thinks they'll close. There are no made-up chances in it.
 - **Meetings teach the match.** Afterwards, say how it went. If someone said no because there was no installation, Sila asks whether to save that as a must-have.
 - **Matches come with reasons.** Each product shows what fits, what doesn't and what nobody knows yet.
-- **Products get checked.** Each one shows who last checked its price and when. After 7 days it asks for a new check.
+- **Products get checked.** Each one shows who last checked its price and when. After 7 days it asks for a new check. Earlier prices are kept, with the date and who changed them.
 - **One note can fill in the rest.** Type "Needs desks, up to 20K, call Friday", look at the changes and agree. It uses simple word rules, not AI.
 - **Nothing gets lost in a handover.** Plans move with the customer, and the new person gets a short summary.
 - **Access is per person.** Adding customers, recording deals, adding products, seeing the whole team and downloading customers each have their own switch.
@@ -70,8 +77,11 @@ Sila can run as a demo only, or with real accounts next to the demo.
 - A company can't change its type later. Renaming a feature forgets it on products saved before.
 - Prices are in dirhams (AED) only.
 - In the code and the database, customers are still called buyers, products listings and meetings viewings, from when Sila was only for real estate.
+- The list of who changed what is only in the demo, under Settings. With accounts it has to be kept by the database, and that isn't built yet.
+- With accounts, a salesperson is only warned about doubles among the customers they can see.
+- Lists have to be CSV files of up to 500 rows. Excel files need saving as CSV first.
 - The demo is saved in one browser. A team shares its work only with accounts.
-- The people, companies, products, homes and prices in the demo are made up. Nobody is charged, and admins send invites from their own email.
+- The people, companies, products, homes and prices in the demo are made up, and the phone numbers are ones kept free for films and books. Nobody is charged, and admins send invites from their own email.
 
 ## Run it
 

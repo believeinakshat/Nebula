@@ -2,7 +2,8 @@ import type { Listing } from "./match.ts";
 import type { Buyer, Data, Entry, Kind, Task, Viewing } from "./crm.ts";
 import { EVERYDAY, type Agency, type Member } from "./saas.ts";
 import { agentMark, buyerMark, type Score } from "./score.ts";
-import { FIRST_FEATURES, type Feel, type TradeId } from "./trade.ts";
+import { month } from "./closing.ts";
+import { FIRST_FEATURES, tradeOf, type Feel, type TradeId } from "./trade.ts";
 import { dayFrom } from "./words.ts";
 
 // Made-up people. Each line is: name, what they want, budget, where they came from, agent, then what happened and how many days ago.
@@ -52,6 +53,11 @@ const MORE_GENERAL: Extra = {
   Dina: { why: "Budget changed" }, Karl: { why: "Bought elsewhere" }, Noor: { why: "Stopped answering" },
 };
 
+/** Phone numbers come from the range Ofcom keeps free for films and books, and example.com belongs to nobody, so nobody real gets a call. */
+const contact = (name: string, i: number) => (name === "Ben" ? {} : { phone: `+44 7700 900${101 + i}`, ...(i % 3 !== 1 && { email: `${name.toLowerCase()}@example.com` }) });
+/** What each offer was for: real estate first, then the office supplier. */
+const AMOUNTS: Record<string, [number, number]> = { Rohan: [4_050_000, 82_000], Ines: [6_600_000, 66_000], Hana: [2_550_000, 25_000], Jonas: [1_580_000, 15_500] };
+
 /** A made-up company to look around in: an office supplier, or an estate agency. */
 export function sample(now: number, type: TradeId = "general"): Data {
   const estate = type === "homes";
@@ -70,9 +76,10 @@ export function sample(now: number, type: TradeId = "general"): Data {
     return {
     id: `s${i}`, name, home, area, also: [...also], feel: { ...feel }, value, source, agent, notes: [],
     ...(wait && { wait: { why: wait[0], until: dayFrom(now, wait[1]) } }), ...(from && { handed: { from, at: when(4, 0) } }),
+    ...contact(name, i), ...(name === "Ines" && { expect: month(now), closing: tradeOf({ type, features: [] }).closing.map((what, n) => (n < 2 ? { what, at: when(1, n), by: "Nadia" } : { what })) }), ...(name === "Rohan" && { expect: month(now, 1) }),
     log: story.split(", ").map((part, order): Entry => {
       const [kind, days, by = agent] = part.split(" ");
-      return { at: when(Number(days), order), kind: kind as Kind, ...(by && kind !== "new" && { by }), ...(kind === "lost" && why && { why }) };
+      return { at: when(Number(days), order), kind: kind as Kind, ...(by && kind !== "new" && { by }), ...(kind === "lost" && why && { why }), ...(kind === "offer" && { amount: AMOUNTS[name][estate ? 0 : 1] }) };
     }),
     };
   });
@@ -81,7 +88,7 @@ export function sample(now: number, type: TradeId = "general"): Data {
   const tasks = (estate ? TASKS : TASKS_GENERAL).map(([buyer, what, due, by], i): Task => ({ id: `t${i}`, buyer: id(buyer), what, due: day(due), done: false, by }));
   const listings = (estate ? LISTINGS : PRODUCTS).map(([title, price, state, checked, by, has, more], i): Listing => {
     const [home, second] = title.split(", ");
-    return { id: `l${i}`, home, ...(estate ? { area: second } : { area: "", name: second }), price, state, checked: when(checked, 0), by, has: { ...has }, ...more };
+    return { id: `l${i}`, home, ...(estate ? { area: second } : { area: "", name: second }), price, state, checked: when(checked, 0), by, has: { ...has }, ...more, ...(more?.was && { prices: [{ at: when(40, 0), price: more.was, by }, { at: when(checked, 0), price, by }] }) };
   });
   const viewings = VIEWINGS.map(([buyer, home, days, hour, by, more], i): Viewing => ({ id: `v${i}`, buyer: id(buyer), listing: listings[home].id, at: day(days) + hour * 36e5, by, state: "booked", ...more, ...(!estate && more?.why && { why: "No installation" }) }));
   const data: Data = {

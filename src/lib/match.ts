@@ -8,6 +8,8 @@ export const STATES = ["Available", "Reserved", "Sold"] as const;
 export type Listing = {
   id: string; home: string; area: string; /** Products have a name. Homes go by type and area. */ name?: string; price: number; was?: number; state: (typeof STATES)[number];
   has: Record<string, boolean>; checked: number; by: string; asked?: string;
+  /** Every price it has had, oldest first. Empty until the first change. */
+  prices?: { at: number; price: number; by: string }[];
 };
 /** A product can be sold again and again, so it's never "sold". It just isn't sold any more. */
 export const stateName = (s: Listing["state"], t: Trade) => (t.areas ? s : { Available: "On sale", Reserved: "Out of stock", Sold: "Not sold now" }[s]);

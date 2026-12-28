@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { enter, useSession } from "@/lib/cloud";
 import type { Data } from "@/lib/crm";
 import type { Member } from "@/lib/saas";
+import { go, open, shut, watchHash } from "@/lib/route";
 import { sample } from "@/lib/sample";
 import { change, useStore } from "@/lib/store";
 import { tradeOf, TRADES } from "@/lib/trade";
@@ -26,19 +27,6 @@ import { AgentHome } from "./Today";
 import { Bar } from "./Bar";
 
 const never = () => () => {};
-const go = (page: string) => { location.hash = page; };
-
-/** An open buyer is part of the address, so Back closes the panel and a refresh keeps it. */
-let pushed = false;
-let closing = false;
-const open = (id: string) => { pushed = true; closing = false; location.hash = `${location.hash.slice(1).split(":")[0] || "home"}:${id}`; };
-const shut = () => {
-  if (closing || !location.hash.includes(":")) return;
-  closing = true;
-  if (pushed) history.back(); else location.replace(location.hash.split(":")[0]);
-  pushed = false;
-};
-const watchHash = (run: () => void) => { const seen = () => { closing = false; run(); }; addEventListener("hashchange", seen); return () => removeEventListener("hashchange", seen); };
 
 function Inside({ d, now, me, page }: { d: Data; now: number; me: Member; page: string }) {
   const View = { home: me.role === "admin" ? AdminHome : AgentHome, buyers: Buyers, pipeline: Pipeline, tasks: Tasks, listings: Listings, team: Team, plan: Plan }[page]!;

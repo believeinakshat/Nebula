@@ -19,6 +19,8 @@ export type Trade = Words & {
   kinds: readonly string[]; kindIs: string; kindHint: string;
   areas: boolean; least: number; budgetHint: string;
   sources: string[]; waits: string[]; left: string[];
+  /** What usually has to happen between an offer and a finished sale. People can change it for each one. */
+  closing: string[];
   /** Why people say no. Some reasons say something about what they want, so Sila can ask about it. */
   no: Record<string, [string, Feel] | null>;
   icon: "home" | "box"; visitIcon: "home" | "calendar"; taskHint: string; noteHint: string;
@@ -35,6 +37,7 @@ const HOMES: Trade = {
     { id: "fee", yes: "High service charge", no: "Low service charge", spot: /service charge/ },
   ],
   feels: ["must", "nice", "avoid"], sources: ["Website", "Property portal", "Referral", "Walk-in"], waits: ["Mortgage approval", "Travelling", "Thinking it over"], left: ["Bought elsewhere", "Budget changed", "Not ready yet", "Stopped answering"],
+  closing: ["Offer accepted", "ID received", "Funds or mortgage confirmed", "Contract signed", "Deposit paid", "Transfer booked"],
   no: { "Too expensive": null, "Too small": null, "No balcony": ["balcony", "must"], "No parking": ["parking", "must"], "Busy road": ["road", "avoid"], "High service charge": ["fee", "avoid"], "Just not for them": null },
   icon: "home", visitIcon: "home", taskHint: "Send the floor plan", noteHint: "2-bed in Marina or JBR, up to 2.5M, needs parking, call Friday",
 };
@@ -52,6 +55,7 @@ const general = (names: string[]): Trade => {
     stages: ["New", "Talking", "Meeting", "Offer", "Deal"],
     kinds: [], kindIs: "What they need", kindHint: "Desks", areas: false, least: 100, budgetHint: "5000",
     features, feels: ["must", "nice"], sources: ["Website", "Referral", "Social media", "Walk-in"], waits: ["Budget approval", "Travelling", "Thinking it over"], left: ["Bought elsewhere", "Budget changed", "Not ready yet", "Stopped answering"],
+    closing: ["Offer accepted", "Order confirmed", "Invoice sent", "Payment received", "Handed over"],
     no: { "Too expensive": null, "Not what they need": null, ...Object.fromEntries(features.map((f) => [f.no, [f.id, "must"]])), "Just not for them": null },
     icon: "box", visitIcon: "calendar", taskHint: "Send the price list", noteHint: "Up to 5,000, needs delivery, call Friday",
   };

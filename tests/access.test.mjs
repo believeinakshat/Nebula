@@ -156,3 +156,12 @@ test("a paused agency or person is locked out at once", async () => {
   const x = await load("layla");
   assert.deepEqual([x.agency.state, x.buyers, x.members], ["paused", [], []]);
 });
+test("contacts, offers and answers are saved, and putting two people together keeps their plans", async () => {
+  const more = { phone: "+44 7700 900101", expect: 1, closing: [{ what: "ID received", at: 1, by: "Rita" }], picks: { l1: { said: "yes", at: 1 } }, log: [{ at: 1, kind: "offer", amount: 5 }] };
+  await save("rival", { t: "buyers", id: "one", body: { ...buyer("one", null), ...more } }, { t: "buyers", id: "two", body: buyer("two", null) }, { t: "tasks", id: "t9", body: { id: "t9", buyer: "two", what: "Call", due: 1, done: false, by: "Rita" } });
+  assert.equal((await load("rival")).buyers.find((b) => b.body.id === "one").body.log[0].amount, 5);
+  await save("rival", { t: "buyers", id: "two", v: 1, body: null }, { t: "tasks", id: "t9", v: 1, body: { id: "t9", buyer: "one", what: "Call", due: 1, done: false, by: "Rita" } });
+  const x = await load("rival");
+  assert.ok(!names(x).includes("two"));
+  assert.equal(x.tasks.find((t) => t.body.id === "t9").body.buyer, "one");
+});

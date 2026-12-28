@@ -44,8 +44,8 @@ export function BuyerRow({ b, t, now, open }: { b: Buyer; t: Trade; now: number;
   );
 }
 
-/** A panel that slides in from the side, a small box in the middle, or a low one near the thumb. Esc and a click outside both close it. `foot` stays in view while the rest scrolls. */
-export function Sheet({ label, side, low, foot, onClose, children }: { label: string; side?: boolean; low?: boolean; foot?: ReactNode; onClose: () => void; children: ReactNode }) {
+/** A panel that slides in from the side, a small box in the middle, a low one near the thumb, or the whole screen. Esc and a click outside both close it. `foot` stays in view while the rest scrolls. */
+export function Sheet({ label, side, low, whole, foot, onClose, children }: { label: string; side?: boolean; low?: boolean; whole?: boolean; foot?: ReactNode; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -54,7 +54,7 @@ export function Sheet({ label, side, low, foot, onClose, children }: { label: st
     return () => before?.focus({ preventScroll: true }); // back to the button that opened it
   }, []);
   return (
-    <dialog ref={box} className={side ? "side" : low ? "low" : undefined} aria-label={label} onClose={(e) => e.target === box.current && onClose()} onClick={(e) => e.target === box.current && onClose()}>
+    <dialog ref={box} className={side ? "side" : low ? "low" : whole ? "whole" : undefined} aria-label={label} onClose={(e) => e.target === box.current && onClose()} onClick={(e) => e.target === box.current && onClose()}>
       <div className="sheet"><button type="button" className="round shut" onClick={onClose} aria-label="Close"><Icon name="close" size={16} /></button>{children}</div>
       <div className={`foot${foot ? " full" : ""}`}><Toast />{foot}</div>
     </dialog>

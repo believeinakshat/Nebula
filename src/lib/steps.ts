@@ -1,7 +1,7 @@
 // What happens next: planned steps, booked viewings, products to show, and moving a buyer to someone else.
 import { fit, isStale, order, placeOf, titleOf, wantsOf, wished, type Fit, type Listing } from "./match.ts";
 import { callList, daysQuiet, has, isOpen, log, lookOf, reason, stageOf, type Buyer, type Data, type Kind, type Look, type Viewing } from "./crm.ts";
-import { tradeOf, type Feel } from "./trade.ts";
+import { tradeOf, type Feel, type Trade } from "./trade.ts";
 import { ago, clock, dayName, lower, money, start, upper } from "./words.ts";
 
 export type Step = { what: string; due: number; kind: "task" | "viewing" | "wait" | "first" };
@@ -45,12 +45,12 @@ export const stepText = (s: Step, now: number) => (s.kind === "wait" ? `Waiting 
 const swap = <T extends { id: string }>(list: T[], id: string, next: (x: T) => T) => list.map((x) => (x.id === id ? next(x) : x));
 
 /** Logs what happened and tidies the plan: a call ticks off a planned call, and a lost buyer's plans are dropped. */
-export function logged(d: Data, id: string, kind: Kind, at: number, by: string, why?: string): Data {
+export function logged(d: Data, id: string, kind: Kind, at: number, by: string, why?: string, amount?: number): Data {
   const today = (due: number) => start(due) <= start(at);
   const seen = kind === "viewing" ? booked(d, id).find((v) => today(v.at))?.id : undefined;
   return {
     ...d,
-    buyers: swap(d.buyers, id, (b) => log(b, kind, at, by, why)),
+    buyers: swap(d.buyers, id, (b) => log(b, kind, at, by, why, amount)),
     tasks: kind === "lost" ? d.tasks.filter((t) => t.buyer !== id || t.done) : d.tasks.map((t) => (kind === "call" && t.buyer === id && t.call && !t.done && today(t.due) ? { ...t, done: true } : t)),
     viewings: d.viewings.map((v) => (v.id === seen ? { ...v, state: "done" } : v.buyer === id && v.state === "booked" && (kind === "lost" || kind === "deal") ? { ...v, state: "off" } : v)),
   };
@@ -58,8 +58,7 @@ export function logged(d: Data, id: string, kind: Kind, at: number, by: string, 
 
 /** Reasons to say no that make sense for this one. Nobody can say no to a missing balcony that's there. */
 export function noReasons(d: Data, v: Viewing) {
-  const [l, t] = [aboutOf(d, v), tradeOf(d.agency)];
-  return Object.entries(t.no).filter(([, x]) => !x || (l && l.has[x[0]] !== (x[1] === "must"))).map(([why]) => why);
+  return reasonsFor(aboutOf(d, v), tradeOf(d.agency));
 }
 export type Outcome = "liked" | "unsure" | "no" | "missed";
 /** A viewing that happened moves the buyer along. One they missed doesn't. */
@@ -69,27 +68,44 @@ export function seen(d: Data, id: string, how: Outcome, at: number, by: string, 
   return { ...d, viewings, buyers: how === "missed" ? d.buyers : swap(d.buyers, v.buyer, (b) => log(b, "viewing", at, by)) };
 }
 /** A change to what they want, taken from why they said no. Someone has to agree to it. */
-export function hint(b: Buyer, d: Data) {
+export function hint(b: Buyer, d: Data): { viewing?: string; pick?: string; home: string; why: string; feature: string; name: string; feel: Feel } | null {
   const t = tradeOf(d.agency);
   for (const v of d.viewings) {
     const lesson = v.buyer === b.id && v.said === "no" && !v.asked && v.why && Object.hasOwn(t.no, v.why) ? t.no[v.why] : null;
     if (lesson && b.feel[lesson[0]] !== lesson[1]) return { viewing: v.id, home: titleIn(d, v), why: v.why!, feature: lesson[0], name: t.features.find((f) => f.id === lesson[0])!.yes, feel: lesson[1] as Feel };
   }
+  for (const [id, p] of Object.entries(b.picks ?? {})) {
+    const [l, lesson] = [d.listings.find((x) => x.id === id), p.said === "no" && !p.asked && p.why && Object.hasOwn(t.no, p.why) ? t.no[p.why] : null];
+    if (l && lesson && b.feel[lesson[0]] !== lesson[1]) return { pick: id, home: titleOf(l), why: p.why!, feature: lesson[0], name: t.features.find((f) => f.id === lesson[0])!.yes, feel: lesson[1] as Feel };
+  }
   return null;
 }
 export const takeHint = (d: Data, id: string, h: NonNullable<ReturnType<typeof hint>>, yes: boolean): Data => ({
-  ...d, viewings: swap(d.viewings, h.viewing, (v) => ({ ...v, asked: true })), buyers: yes ? swap(d.buyers, id, (b) => ({ ...b, feel: { ...b.feel, [h.feature]: h.feel } })) : d.buyers,
+  ...d, viewings: d.viewings.map((v) => (v.id === h.viewing ? { ...v, asked: true } : v)),
+  buyers: swap(d.buyers, id, (b) => ({ ...b, ...(yes && { feel: { ...b.feel, [h.feature]: h.feel } }), ...(h.pick && { picks: { ...b.picks, [h.pick]: { ...b.picks![h.pick], asked: true } } }) })),
 });
+/** Reasons that make sense for one product. */
+export const reasonsFor = (l: Listing | undefined, t: Trade) => Object.entries(t.no).filter(([, x]) => !x || (l && l.has[x[0]] !== (x[1] === "must"))).map(([why]) => why);
+/** Saves what they picked. If they liked something or asked for a time, a call goes on the list for whoever looks after them. */
+export function chose(d: Data, id: string, picks: Record<string, { said: "yes" | "no"; why?: string }>, when: { at: number; day: string } | null, at: number, by: string, task: string): Data {
+  const b = d.buyers.find((x) => x.id === id)!;
+  const liked = Object.values(picks).filter((p) => p.said === "yes").length;
+  const what = when ? `Confirm a ${tradeOf(d.agency).visit} ${when.day} at ${clock(when.at)}` : liked ? "Follow up on what they liked" : "";
+  return {
+    ...d, buyers: swap(d.buyers, id, (x) => ({ ...x, picks: { ...x.picks, ...Object.fromEntries(Object.entries(picks).map(([l, p]) => [l, { ...p, at }])) } })),
+    tasks: what ? [...d.tasks, { id: task, buyer: id, what, due: start(at), done: false, by: b.agent ?? by }] : d.tasks,
+  };
+}
 
-const refused = (d: Data, buyer: string, listing: string) => d.viewings.some((v) => v.buyer === buyer && v.listing === listing && v.said === "no");
+const refused = (d: Data, b: Buyer, listing: string) => b.picks?.[listing]?.said === "no" || d.viewings.some((v) => v.buyer === b.id && v.listing === listing && v.said === "no");
 type Match<T> = Fit & { it: T; stale: boolean };
 const rank = <T,>(list: { it: T; l: Listing; f: Fit | null }[], now: number): Match<T>[] =>
   list.flatMap(({ it, l, f }) => (f ? [{ it, ...f, stale: isStale(l, now), n: order(f, l, now) }] : [])).sort((a, b) => b.n - a.n);
 /** Products on offer that suit a buyer, best first. Ones they already said no to stay out. */
-export const homesFor = (b: Buyer, d: Data, now: number) => rank(d.listings.filter((l) => l.state === "Available" && !refused(d, b.id, l.id)).map((l) => ({ it: l, l, f: fit(l, b, tradeOf(d.agency)) })), now);
+export const homesFor = (b: Buyer, d: Data, now: number) => rank(d.listings.filter((l) => l.state === "Available" && !refused(d, b, l.id)).map((l) => ({ it: l, l, f: fit(l, b, tradeOf(d.agency)) })), now);
 /** The other way round. A buyer nobody has asked anything yet would fit everything, so they're left out. */
 export const buyersFor = (l: Listing, buyers: Buyer[], d: Data, now: number) =>
-  l.state !== "Available" ? [] : rank(buyers.filter((b) => isOpen(b) && b.home && (b.area || !tradeOf(d.agency).areas) && !refused(d, b.id, l.id)).map((b) => ({ it: b, l, f: fit(l, b, tradeOf(d.agency)) })), now);
+  l.state !== "Available" ? [] : rank(buyers.filter((b) => isOpen(b) && b.home && (b.area || !tradeOf(d.agency).areas) && !refused(d, b, l.id)).map((b) => ({ it: b, l, f: fit(l, b, tradeOf(d.agency)) })), now);
 
 /** Moves a buyer and everything still planned with them. */
 export function assign(d: Data, id: string, agent: string | null, at: number): Data {

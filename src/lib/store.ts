@@ -40,17 +40,22 @@ const snapshot = () => {
 };
 export const useStore = () => useSyncExternalStore(subscribe, snapshot, () => null);
 
+const TRAIL = 200; // changes the demo remembers
 /** Saves a change, says what happened, and remembers the step before it so it can be undone. */
-export function change(next: (d: Data, now: number) => Data, note: string) {
+export function change(next: (d: Data, now: number) => Data, note: string, what = note) {
   if (!shot) return;
   const now = Date.now();
-  const data = { ...next(shot.data, now), saved: now };
+  const data: Data = { ...next(shot.data, now), saved: now };
+  // Going back to the sample starts a new record, so the old one isn't carried over.
+  if (what && !send && data.trail === shot.data.trail) data.trail = [{ at: now, who: shot.data.who, what }, ...(shot.data.trail ?? [])].slice(0, TRAIL);
   show({ data, now, note, undo: note ? shot.data : null, kept: keep(data) });
   send?.();
 }
 export function undo() {
   if (!shot?.undo) return;
-  show({ data: shot.undo, now: Date.now(), note: "Undone.", undo: null, kept: keep(shot.undo) });
+  const [last, ...rest] = shot.data.trail ?? [];
+  const data: Data = last && !send ? { ...shot.undo, trail: [{ at: Date.now(), who: shot.data.who, what: `Undone: ${last.what}` }, last, ...rest].slice(0, TRAIL) } : shot.undo;
+  show({ data, now: Date.now(), note: "Undone.", undo: null, kept: keep(data) });
   send?.();
 }
 export const hush = () => shot && show({ ...shot, note: "", undo: null });

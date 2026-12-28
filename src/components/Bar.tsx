@@ -9,11 +9,12 @@ import { Sheet, type Page } from "./Bits";
 import { BuyerForm, mine } from "./Buyers";
 import { type PageLink, Extras } from "./Header";
 import { Icon } from "./Icon";
+import { ImportForm } from "./Import";
 import { HomeForm } from "./Listings";
 import { NoteBox } from "./Note";
 import { AddTask } from "./Tasks";
 
-type Add = "menu" | "note" | "buyer" | "task" | "home";
+type Add = "menu" | "note" | "buyer" | "list" | "task" | "home";
 /** On a phone the menu and the Add button stay at the bottom, where a thumb can reach them. */
 export function Bar({ pages, page, d, me, now }: { pages: readonly PageLink[]; page: string; d: Data; now: number; me?: Page["me"] }) {
   const [add, setAdd] = useState<Add>();
@@ -25,7 +26,7 @@ export function Bar({ pages, page, d, me, now }: { pages: readonly PageLink[]; p
   const first = pages.filter(([id]) => ["home", "buyers", "tasks"].includes(id));
   const rest = pages.filter((x) => !first.includes(x));
   const some = mine({ d, me }).some(isOpen);
-  const can: [Add, string, "note" | "people" | "list" | "home" | "box", boolean][] = [["note", "Quick note", "note", some], ["task", "New task", "list", some], ["buyer", `New ${t.buyer}`, "people", may(me, "add")], ["home", `New ${t.item}`, t.icon, may(me, "listings")]];
+  const can: [Add, string, "note" | "people" | "list" | "up" | "home" | "box", boolean][] = [["note", "Quick note", "note", some], ["task", "New task", "list", some], ["buyer", `New ${t.buyer}`, "people", may(me, "add")], ["home", `New ${t.item}`, t.icon, may(me, "listings")], ["list", `Bring in a list of ${t.buyers}`, "up", may(me, "add")]];
   return (
     <>
       <nav className="bar" aria-label="Main menu">
@@ -39,6 +40,7 @@ export function Bar({ pages, page, d, me, now }: { pages: readonly PageLink[]; p
       {add === "note" && <Sheet key="note" label="Quick note" onClose={close}><h2 className="sheet-title">Quick note</h2><NoteBox d={d} me={me} now={now} onDone={close} /></Sheet>}
       {add === "task" && <Sheet key="task" label="New task" onClose={close}><AddTask d={d} me={me} now={now} onDone={close} /></Sheet>}
       {add === "buyer" && <Sheet key="buyer" label={`New ${t.buyer}`} onClose={close}><BuyerForm d={d} me={me} onDone={close} /></Sheet>}
+      {add === "list" && <Sheet key="list" label="Bring in a list" onClose={close}><ImportForm d={d} me={me} now={now} onDone={close} /></Sheet>}
       {add === "home" && <Sheet key="home" label={`New ${t.item}`} onClose={close}><HomeForm d={d} me={me} onDone={close} /></Sheet>}
     </>
   );

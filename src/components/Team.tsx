@@ -39,7 +39,7 @@ function Access({ m, d, me, now, onClose }: { m: Member; d: Data; me: Member; no
   const online = useSession().at === "in";
   const locked = m.owner || m.name === me.name;
   const done = (next: (d: Data) => Data, note: string) => { change(next, note); onClose(); };
-  const grant = (g: Grant) => change(set(m.name, { can: m.can.includes(g) ? m.can.filter((x) => x !== g) : [...m.can, g] }), "");
+  const grant = (g: Grant) => change(set(m.name, { can: m.can.includes(g) ? m.can.filter((x) => x !== g) : [...m.can, g] }), "", `${GRANTS[g](t)}: ${m.can.includes(g) ? "off" : "on"} for ${m.name}.`);
   return (
     <Sheet label={`${m.name}'s access`} side onClose={onClose}>
       <div className="who"><Avatar name={m.name} /><div><h2>{m.name}</h2><p className="soft small">{role(m, t)}, {many(theirs, `open ${t.buyer}`, `open ${t.buyers}`)}{m.email && <><br />{m.email}</>}</p></div></div>
@@ -93,7 +93,7 @@ export function Team({ d, now, me, go, open }: Page) {
     change((x) => ({ ...x, mine: true, members: [...x.members, { name, role: form.get("role") === "admin" ? "admin" : "agent", owner: false, state: "invited", can: [...EVERYDAY] }] }), `${name} is invited.`);
     setOn(false);
   };
-  const aim = (key: keyof Data["targets"], by: number) => change((x) => ({ ...x, targets: { ...x.targets, [key]: Math.min(99, Math.max(1, x.targets[key] + by)) } }), "");
+  const aim = (key: keyof Data["targets"], name: string, by: number) => change((x) => ({ ...x, targets: { ...x.targets, [key]: Math.min(99, Math.max(1, x.targets[key] + by)) } }), "", `Target changed: ${name.toLowerCase()}.`);
   const full = !hasRoom(d.members, d.agency.plan);
   return (
     <>
@@ -126,9 +126,9 @@ export function Team({ d, now, me, go, open }: Page) {
           {GOALS.map(([key, name]) => (
             <div className="step" key={key}>
               <span id={`goal-${key}`}>{name}</span>
-              <button type="button" className="round" onClick={() => aim(key, -1)} aria-label={`Fewer ${name.toLowerCase()}`}>−</button>
+              <button type="button" className="round" onClick={() => aim(key, name, -1)} aria-label={`Fewer ${name.toLowerCase()}`}>−</button>
               <output aria-labelledby={`goal-${key}`}>{d.targets[key]}</output>
-              <button type="button" className="round" onClick={() => aim(key, 1)} aria-label={`More ${name.toLowerCase()}`}>+</button>
+              <button type="button" className="round" onClick={() => aim(key, name, 1)} aria-label={`More ${name.toLowerCase()}`}>+</button>
             </div>
           ))}
         </div>

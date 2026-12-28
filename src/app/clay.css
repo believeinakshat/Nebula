@@ -25,13 +25,14 @@
 .btn.main:active:not(:disabled) { box-shadow: inset 4px 6px 10px #0000008c, inset -2px -2px 5px #ffffff33; }
 :root[data-theme="dark"] .btn.main:active:not(:disabled) { box-shadow: inset 4px 6px 10px #373f5199, inset -2px -2px 5px #ffffff; }
 .pills > [aria-current], .pills > [aria-pressed="true"] { border-color: transparent; background: var(--sunk); color: var(--link); box-shadow: var(--dent); font-weight: 700; }
+.btn[aria-pressed="true"] { background: var(--sunk); color: var(--link); box-shadow: var(--dent); font-weight: 700; }
 .tile { border-radius: 20px; }
 .tile.call { background: var(--due-bg); } .tile.viewing { background: var(--warm-bg); } .tile.offer { background: var(--quiet-bg); } .tile.deal { background: var(--good-bg); }
 .avatar { box-shadow: 2px 3px 6px var(--fall), inset -2px -3px 4px var(--shade), inset 2px 2px 3px var(--lit); }
 .badge, .state, .rating { box-shadow: inset -1px -2px 3px var(--shade), inset 1px 1px 2px var(--lit); }
 
 /* Pressed-in places: things you type in, and grooves for bars */
-input:not([type="checkbox"]), textarea, .form select, .check, .report i, .hint, .note, .facts, .column, .week li, .funnel i, .steps i, .wait-bar { border-color: transparent; box-shadow: var(--dent); }
+input:not([type="checkbox"]), textarea, .form select, .sale select, .when select, .check, .report i, .hint, .note, .facts, .column, .week li, .funnel i, .steps i, .wait-bar { border-color: transparent; box-shadow: var(--dent); }
 .hint, .note, .facts { background: var(--sunk); }
 .funnel i { height: 22px; border-radius: 11px; background: var(--sunk); }
 .funnel i b { border-radius: 11px; box-shadow: inset -2px -4px 6px #00000038, inset 2px 3px 5px #ffffff73; }

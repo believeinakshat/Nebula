@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { has, isOpen, money, stageOf, worth, type Kind } from "@/lib/crm";
+import { has, isOpen, money, priceOf, stageOf, worth, type Kind } from "@/lib/crm";
 import { wantsOf } from "@/lib/match";
+import { left } from "@/lib/closing";
 import { may } from "@/lib/saas";
 import { isLate, lookIn, nextOf, stepText } from "@/lib/steps";
 import { tradeOf } from "@/lib/trade";
@@ -34,7 +35,7 @@ export function Pipeline({ d, now, me, open }: Page) {
               <div className="head"><h2>{name}<b>{here.length}</b></h2><small className="soft">{money(worth(here))}</small></div>
               {here.map((b) => { const next = nextOf(b, d); return (
                 <article key={b.id} className="deal-card" draggable={stage < 4} onDragStart={(e) => e.dataTransfer.setData("text/plain", b.id)}>
-                  <button type="button" className="open" onClick={() => open(b.id)}><b>{b.name}<Sign look={lookIn(b, d, now)} /></b><small>{wantsOf(b)}</small><span>{money(b.value)}{may(me, "seeAll") && <em>{b.agent ?? t.loose}</em>}</span>{isOpen(b) && <small className={!next || isLate(next, now) ? "bad" : undefined}>{next ? stepText(next, now) : "No next step"}</small>}</button>
+                  <button type="button" className="open" onClick={() => open(b.id)}><b>{b.name}<Sign look={lookIn(b, d, now)} /></b><small>{wantsOf(b)}</small><span>{money(priceOf(b))}{may(me, "seeAll") && <em>{b.agent ?? t.loose}</em>}</span>{isOpen(b) && <small className={!next || isLate(next, now) ? "bad" : undefined}>{next ? stepText(next, now) : "No next step"}</small>}{stage === 3 && <small>{left(b, t).length ? `${many(left(b, t).length, "closing step")} left` : "Ready to close"}</small>}</button>
                   {stage < 3 && <button type="button" className="step-on" onClick={() => record(t, b, STEP[stage + 1], me.name)} aria-label={`${["call", t.visit, "offer"][stage]} with ${b.name}`}>{["Log first call", `Log ${t.visit}`, "Log offer"][stage]}</button>}
                   {stage === 3 && may(me, "deal") && <button type="button" className="step-on" onClick={() => record(t, b, "deal", me.name)} aria-label={`Deal done with ${b.name}`}>Deal done</button>}
                 </article>

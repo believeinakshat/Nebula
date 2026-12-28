@@ -6,7 +6,7 @@ import { may } from "@/lib/saas";
 import { buyersFor } from "@/lib/steps";
 import { change } from "@/lib/store";
 import { tradeOf } from "@/lib/trade";
-import { price as full } from "@/lib/words";
+import { ago, daysBetween, price as full } from "@/lib/words";
 import { many, Sheet, Tabs, Title, type Page } from "./Bits";
 import { mine } from "./Buyers";
 import { AreaList, KindList, Reasons } from "./Homes";
@@ -29,7 +29,7 @@ export function HomeForm({ l, d, me, onDone }: { l?: Listing; onDone: () => void
     const price = Math.round(Number(form.get("price")));
     const has = { ...Object.fromEntries(Object.entries(l?.has ?? {}).filter(([id]) => !t.features.some((f) => f.id === id))), ...Object.fromEntries(t.features.filter((f) => form.get(`has ${f.id}`)).map((f) => [f.id, form.get(`has ${f.id}`) === "yes"])) };
     change((x, at) => {
-      const next: Listing = { id: l?.id ?? crypto.randomUUID(), ...what, price, state: l?.state ?? "Available", has, checked: at, by: me.name, ...(l && l.price !== price ? { was: l.price } : l?.was !== undefined && { was: l.was }) };
+      const next: Listing = { id: l?.id ?? crypto.randomUUID(), ...what, price, state: l?.state ?? "Available", has, checked: at, by: me.name, ...(l && l.price !== price ? { was: l.price, prices: [...(l.prices ?? [{ at: l.checked, price: l.price, by: l.by }]), { at, price, by: me.name }].slice(-20) } : { ...(l?.was !== undefined && { was: l.was }), ...(l?.prices && { prices: l.prices }) }) };
       return { ...x, listings: l ? x.listings.map((y) => (y.id === l.id ? next : y)) : [next, ...x.listings] };
     }, `${what.name ?? `${what.home}, ${what.area}`} ${l ? "checked" : "added"}.`);
     onDone();
@@ -80,6 +80,7 @@ export function Listings({ d, now, me, open }: Page) {
                 <select value={l.state} aria-label={`Status of ${titleOf(l)}`} onChange={(e) => { const state = e.target.value as Listing["state"]; put(l, { state }, `${titleOf(l)} is ${stateName(state, t).toLowerCase()}${t.areas ? " now" : ""}.`); }}>{STATES.map((s) => <option key={s} value={s}>{stateName(s, t)}</option>)}</select>
               ) : <span className={`badge ${LOOK[l.state]}`}>{stateName(l.state, t)}</span>}</div>
               <h2>{titleOf(l)}</h2>{l.name && <p className="soft small">{l.home}</p>}<p className="price">{full(l.price)}{l.was !== undefined && <small> was {full(l.was)}</small>}</p>
+              {(l.prices?.length ?? 0) > 1 && <details className="matters prices"><summary>Price history</summary><ul className="plain small">{[...l.prices!].reverse().map((p) => <li key={p.at}><b>{full(p.price)}</b><span className="soft">{p.by}, {ago(daysBetween(p.at, now))}</span></li>)}</ul></details>}
               <p className="soft small has">{t.features.filter((f) => l.has[f.id] !== undefined).map((f) => (l.has[f.id] ? f.yes : f.no)).join(", ") || "No details yet"}</p>
               {live && <div className={`check${stale ? " old" : ""}`}><p><b>{checkedText(l, now)}</b><small>by {l.by}{l.asked ? `. ${l.asked} asked for a check` : ""}</small></p>
                 {canEdit ? <div className="acts">{stale && <button type="button" className="btn" aria-label={`${titleOf(l)} is still right`} onClick={() => change((x, at) => ({ ...x, listings: x.listings.map((y) => (y.id === l.id ? { ...y, checked: at, by: me.name, asked: undefined } : y)) }), `${titleOf(l)} checked.`)}>Still right</button>}<button type="button" className="text-link" aria-label={`Update ${titleOf(l)}`} onClick={() => setOn(l.id)}>Update</button></div>

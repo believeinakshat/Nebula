@@ -1,11 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { fits, PLAN_IDS, PLANS, seatsUsed, type PlanId } from "@/lib/saas";
 import { useSession } from "@/lib/cloud";
 import { sample } from "@/lib/sample";
 import { change } from "@/lib/store";
 import { tidy, tradeOf } from "@/lib/trade";
-import { upper } from "@/lib/words";
+import { clock, dayName, upper } from "@/lib/words";
 import { many, Title, type Page } from "./Bits";
 
 export const PlanCard = ({ id, on, children }: { id: PlanId; on?: boolean; children: React.ReactNode }) => (
@@ -15,16 +16,28 @@ export const PlanCard = ({ id, on, children }: { id: PlanId; on?: boolean; child
   </section>
 );
 
+/** Who changed what, for as long as this browser keeps it. */
+function Record({ d, now }: Pick<Page, "d" | "now">) {
+  const [all, setAll] = useState(false);
+  const trail = d.trail ?? [];
+  return (
+    <section className="card"><h2>Who changed what</h2>
+      {trail.length ? <ul className="plain record">{(all ? trail : trail.slice(0, 8)).map((x, i) => <li key={trail.length - i}><span><b>{x.who || "Platform team"}</b><small>{x.what}</small></span><span className="soft small">{upper(dayName(x.at, now))}, {clock(x.at)}</span></li>)}</ul> : <p className="soft gap">Nothing has been changed yet.</p>}
+      {!all && trail.length > 8 && <button type="button" className="text-link" onClick={() => setAll(true)}>Show all {trail.length}</button>}
+    </section>
+  );
+}
+
 /** The company's own subscription and settings. */
-export function Plan({ d, me }: Page) {
+export function Plan({ d, me, now }: Page) {
   const online = useSession().at === "in";
   const t = tradeOf(d.agency);
   const used = seatsUsed(d.members);
-  const now = PLANS[d.agency.plan];
-  const fee = (by: number) => change((x) => ({ ...x, fee: Math.min(10, Math.max(0.5, x.fee + by)) }), "");
+  const plan = PLANS[d.agency.plan];
+  const fee = (by: number) => change((x) => ({ ...x, fee: Math.min(10, Math.max(0.5, x.fee + by)) }), "", "Fee changed.");
   return (
     <>
-      <Title says={`${d.agency.name} uses ${used} of ${now.seats} seats.`}>You&apos;re on {now.name}</Title>
+      <Title says={`${d.agency.name} uses ${used} of ${plan.seats} seats.`}>You&apos;re on {plan.name}</Title>
       <div className="grid three">
         {PLAN_IDS.map((id) => {
           const over = used - PLANS[id].seats;
@@ -57,11 +70,12 @@ export function Plan({ d, me }: Page) {
           <h2>Use your own {t.buyers}</h2>
           <p className="soft gap">Start empty, or go back to a made-up {t.firm}.</p>
           <div className="acts gap">
-            <button type="button" className="btn" onClick={() => change((x) => ({ ...x, mine: true, buyers: [], tasks: [], viewings: [], listings: [] }), `${upper(t.buyers)}, plans and ${t.items} cleared.`)}>Clear everything</button>
+            <button type="button" className="btn" onClick={() => change((x) => ({ ...x, mine: true, trail: undefined, buyers: [], tasks: [], viewings: [], listings: [] }), `${upper(t.buyers)}, plans and ${t.items} cleared.`)}>Clear everything</button>
             <button type="button" className="btn" onClick={() => change((x, at) => ({ ...sample(at, d.agency.type), who: "Layla" }), `The sample ${t.firm} is back.`)}>Use the sample</button>
           </div>
         </section>}
       </div>
+      {!online && <Record d={d} now={now} />}
     </>
   );
 }

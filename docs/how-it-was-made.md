@@ -23,6 +23,7 @@ Sila keeps track so you don't have to. Open it and you'll see who to call and wh
 4. **Everyone got their own view.** Salespeople see their own customers. Admins see the whole company and choose who can do what. The platform team only sees totals, never a customer's name.
 5. **Accounts and AI scores came next.** People can have real logins, and the database itself checks what each person is allowed to see. Claude can score a customer and say why. I've built and tested both on my laptop, but they're not switched on here yet.
 6. **It stopped being just for real estate.** Any business can lose track of a customer. So now you pick your type of business, and the words and suggestions change to match.
+7. **Last, the boring but useful bits.** One tap to call. A warning before you add the same person twice. Offers that keep their history. And a screen you can hand to a customer so they can pick what they like.
 
 ## Ideas that didn't make it
 

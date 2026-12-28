@@ -8,7 +8,8 @@ import { Mark } from "./Mark";
 const DOES: [IconName, string][] = [
   ["people", "Keeps every customer, call, meeting, offer and deal in one place."],
   ["phone", "Lists who to call today, with the reason next to each name."],
-  ["box", "Shows which products fit a customer, and what's missing."],
+  ["box", "Shows which products fit a customer, and lets them say what they like."],
+  ["file", "Keeps each offer, what's left to do before the sale is finished, and when it could close."],
   ["calendar", "Makes sure everyone has a next step, or says who doesn't."],
   ["home", "Uses your words. An estate agency gets homes and viewings, everyone else gets products and meetings."],
 ];

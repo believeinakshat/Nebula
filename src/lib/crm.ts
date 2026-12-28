@@ -12,7 +12,11 @@ const NEW_QUIET = 2; // a new enquiry nobody has called goes quiet sooner
 
 /** In the code, a buyer is anyone a company sells to, a listing is what it sells, and a viewing is when they meet about it. trade.ts has the words people see. */
 export type Kind = "new" | "call" | "viewing" | "offer" | "deal" | "lost";
-export type Entry = { at: number; kind: Kind; by?: string; why?: string };
+export type Entry = { at: number; kind: Kind; by?: string; why?: string; /** What an offer or a deal was for, in AED. */ amount?: number };
+/** One thing to finish before a sale is really done. `at` and `by` say who ticked it off. */
+export type Closing = { what: string; at?: number; by?: string };
+/** What they said about a product when they looked through the options. */
+export type Pick = { said: "yes" | "no"; at: number; why?: string; asked?: boolean };
 export type Note = { at: number; by: string; text: string };
 export type Buyer = Needs & {
   id: string; name: string; source: string; agent: string | null; log: Entry[]; notes: Note[];
@@ -20,6 +24,12 @@ export type Buyer = Needs & {
   wait?: { why: string; until: number } | null;
   /** Set when the buyer changes agent, until the new agent has read the summary. */
   handed?: { from: string | null; at: number } | null;
+  phone?: string; email?: string;
+  closing?: Closing[];
+  /** The first of the month it could close in. */
+  expect?: number;
+  /** Their answers, by product. */
+  picks?: Record<string, Pick>;
 };
 /** `call` marks a planned call, which ticks itself off when the call is logged. */
 export type Task = { id: string; buyer: string; what: string; due: number; done: boolean; by: string; call?: boolean };
@@ -36,6 +46,8 @@ export type Data = {
   staff?: true;
   /** From Claude. Missing when scoring isn't switched on. */
   scores?: Scores;
+  /** Who changed what, newest first. Only the demo keeps it here. With accounts, that belongs in the database. */
+  trail?: { at: number; who: string; what: string }[];
   agency: { name: string; plan: PlanId; state: Agency["state"]; type: TradeId; /** What this company's products can have. Real estate has its own list. */ features: string[] };
   fee: number; members: Member[]; targets: Targets; buyers: Buyer[]; tasks: Task[]; viewings: Viewing[]; listings: Listing[]; others: Agency[];
 };
@@ -80,8 +92,10 @@ export function callList(buyers: Buyer[], now: number) {
 }
 
 /** Adds what happened. Any real contact ends a wait, because things have moved on. */
-export const log = (b: Buyer, kind: Kind, at: number, by: string, why?: string): Buyer => ({ ...b, wait: null, log: [...b.log, { at, kind, by, ...(why && { why }) }] });
-export const worth = (buyers: Buyer[]) => buyers.reduce((n, b) => n + b.value, 0);
+export const log = (b: Buyer, kind: Kind, at: number, by: string, why?: string, amount?: number): Buyer => ({ ...b, wait: null, log: [...b.log, { at, kind, by, ...(why && { why }), ...(amount && { amount }) }] });
+/** The latest offer says more than the budget someone mentioned at the start. */
+export const priceOf = (b: Buyer) => b.log.findLast((e) => e.amount !== undefined)?.amount ?? b.value;
+export const worth = (buyers: Buyer[]) => buyers.reduce((n, b) => n + priceOf(b), 0);
 /** What the company made on deals closed since the first of this month. An estate agency earns a fee, everyone else the whole sale. */
 export function earned(buyers: Buyer[], fee: number, now: number) {
   const day = new Date(now);
@@ -145,10 +159,12 @@ const needs = (n: Needs, t: Trade) => kind(n.home, t) && text(n.area) && n.also.
   Object.entries(n.feel).every(([f, x]) => feature(f, t) && FEEL_IDS.includes(x));
 const amount = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0;
 export const goodBuyer = (b: Buyer, names: string[], t: Trade) => text(b.id) && text(b.name) && needs(b, t) && text(b.source) && (b.agent === null || names.includes(b.agent)) &&
-  b.log.length > 0 && b.log.every((e) => amount(e.at) && KINDS.includes(e.kind) && maybe(e.why) && maybe(e.by)) && b.notes.every((n) => amount(n.at) && text(n.text) && text(n.by)) &&
-  (!b.wait || (text(b.wait.why) && amount(b.wait.until))) && (!b.handed || (amount(b.handed.at) && (b.handed.from === null || text(b.handed.from))));
+  b.log.length > 0 && b.log.every((e) => amount(e.at) && KINDS.includes(e.kind) && maybe(e.why) && maybe(e.by) && (e.amount === undefined || amount(e.amount))) && b.notes.every((n) => amount(n.at) && text(n.text) && text(n.by)) &&
+  (!b.wait || (text(b.wait.why) && amount(b.wait.until))) && (!b.handed || (amount(b.handed.at) && (b.handed.from === null || text(b.handed.from)))) &&
+  maybe(b.phone) && maybe(b.email) && (b.expect === undefined || amount(b.expect)) && (b.closing === undefined || b.closing.every((c) => text(c.what) && maybe(c.by) && (c.at === undefined || amount(c.at)))) &&
+  (b.picks === undefined || Object.values(b.picks).every((p) => ["yes", "no"].includes(p.said) && amount(p.at) && maybe(p.why)));
 export const goodTask = (t: Task) => text(t.id) && text(t.what) && text(t.by) && amount(t.due) && typeof t.done === "boolean";
-export const goodListing = (l: Listing, t: Trade) => text(l.id) && !!l.home && kind(l.home, t) && text(l.area) && (t.areas ? l.name === undefined : text(l.name)) && amount(l.price) && (l.was === undefined || amount(l.was)) && STATES.includes(l.state) &&
+export const goodListing = (l: Listing, t: Trade) => text(l.id) && !!l.home && kind(l.home, t) && text(l.area) && (t.areas ? l.name === undefined : text(l.name)) && amount(l.price) && (l.was === undefined || amount(l.was)) && (l.prices === undefined || l.prices.every((p) => amount(p.at) && amount(p.price) && text(p.by))) && STATES.includes(l.state) &&
   amount(l.checked) && text(l.by) && maybe(l.asked) && Object.entries(l.has).every(([f, x]) => feature(f, t) && typeof x === "boolean");
 export const goodViewing = (v: Viewing) => text(v.id) && text(v.listing) && amount(v.at) && text(v.by) && maybe(v.why) && ["booked", "done", "missed", "off"].includes(v.state) && (v.said === undefined || ["liked", "unsure", "no"].includes(v.said));
 export const goodScore = (s: Score) => (s.n === null || (amount(s.n) && s.n <= 100)) && s.why.every(text) && text(s.next) && text(s.mark) && amount(s.at);
@@ -170,6 +186,7 @@ export function read(raw: string | null): Data | null {
       d.buyers.every((b) => goodBuyer(b, names, tradeOf(d.agency))) && d.tasks.every((t) => goodTask(t) && known(t.buyer)) && d.listings.every((l) => goodListing(l, tradeOf(d.agency))) &&
       d.viewings.every((v) => goodViewing(v) && known(v.buyer) && (d.listings.some((l) => l.id === v.listing) || (v.listing === "" && d.agency.type !== "homes"))) &&
       (d.scores === undefined || [...Object.values(d.scores.buyers), ...Object.values(d.scores.agents)].every(goodScore)) &&
+      (d.trail === undefined || d.trail.every((x) => amount(x.at) && text(x.who) && text(x.what))) &&
       d.others.every((a) => agency(a) && amount(a.agents) && amount(a.open) && amount(a.deals) && (a.touch === null || amount(a.touch)));
     return good ? d : null;
   } catch {

@@ -57,6 +57,7 @@ var HOMES = {
   sources: ["Website", "Property portal", "Referral", "Walk-in"],
   waits: ["Mortgage approval", "Travelling", "Thinking it over"],
   left: ["Bought elsewhere", "Budget changed", "Not ready yet", "Stopped answering"],
+  closing: ["Offer accepted", "ID received", "Funds or mortgage confirmed", "Contract signed", "Deposit paid", "Transfer booked"],
   no: { "Too expensive": null, "Too small": null, "No balcony": ["balcony", "must"], "No parking": ["parking", "must"], "Busy road": ["road", "avoid"], "High service charge": ["fee", "avoid"], "Just not for them": null },
   icon: "home",
   visitIcon: "home",
@@ -93,6 +94,7 @@ var general = (names) => {
     sources: ["Website", "Referral", "Social media", "Walk-in"],
     waits: ["Budget approval", "Travelling", "Thinking it over"],
     left: ["Bought elsewhere", "Budget changed", "Not ready yet", "Stopped answering"],
+    closing: ["Offer accepted", "Order confirmed", "Invoice sent", "Payment received", "Handed over"],
     no: { "Too expensive": null, "Not what they need": null, ...Object.fromEntries(features.map((f) => [f.no, [f.id, "must"]])), "Just not for them": null },
     icon: "box",
     visitIcon: "calendar",
@@ -182,7 +184,8 @@ function lookOf(b, now) {
   if (stageOf(b) === 0) return days >= NEW_QUIET ? "quiet" : "due";
   return days >= QUIET ? "quiet" : days >= DUE ? "due" : "fresh";
 }
-var worth = (buyers) => buyers.reduce((n, b) => n + b.value, 0);
+var priceOf = (b) => b.log.findLast((e) => e.amount !== void 0)?.amount ?? b.value;
+var worth = (buyers) => buyers.reduce((n, b) => n + priceOf(b), 0);
 var KINDS = ["new", "call", "viewing", "offer", "deal", "lost"];
 var text = (x) => typeof x === "string";
 var maybe = (x) => x === void 0 || text(x);
@@ -190,9 +193,9 @@ var kind = (x, t) => text(x) && (!t.kinds.length || x === "" || t.kinds.includes
 var feature = (f, t) => t.id !== "homes" || t.features.some((x) => x.id === f);
 var needs = (n, t) => kind(n.home, t) && text(n.area) && n.also.every(text) && amount(n.value) && Object.entries(n.feel).every(([f, x]) => feature(f, t) && FEEL_IDS.includes(x));
 var amount = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0;
-var goodBuyer = (b, names, t) => text(b.id) && text(b.name) && needs(b, t) && text(b.source) && (b.agent === null || names.includes(b.agent)) && b.log.length > 0 && b.log.every((e) => amount(e.at) && KINDS.includes(e.kind) && maybe(e.why) && maybe(e.by)) && b.notes.every((n) => amount(n.at) && text(n.text) && text(n.by)) && (!b.wait || text(b.wait.why) && amount(b.wait.until)) && (!b.handed || amount(b.handed.at) && (b.handed.from === null || text(b.handed.from)));
+var goodBuyer = (b, names, t) => text(b.id) && text(b.name) && needs(b, t) && text(b.source) && (b.agent === null || names.includes(b.agent)) && b.log.length > 0 && b.log.every((e) => amount(e.at) && KINDS.includes(e.kind) && maybe(e.why) && maybe(e.by) && (e.amount === void 0 || amount(e.amount))) && b.notes.every((n) => amount(n.at) && text(n.text) && text(n.by)) && (!b.wait || text(b.wait.why) && amount(b.wait.until)) && (!b.handed || amount(b.handed.at) && (b.handed.from === null || text(b.handed.from))) && maybe(b.phone) && maybe(b.email) && (b.expect === void 0 || amount(b.expect)) && (b.closing === void 0 || b.closing.every((c) => text(c.what) && maybe(c.by) && (c.at === void 0 || amount(c.at)))) && (b.picks === void 0 || Object.values(b.picks).every((p) => ["yes", "no"].includes(p.said) && amount(p.at) && maybe(p.why)));
 var goodTask = (t) => text(t.id) && text(t.what) && text(t.by) && amount(t.due) && typeof t.done === "boolean";
-var goodListing = (l, t) => text(l.id) && !!l.home && kind(l.home, t) && text(l.area) && (t.areas ? l.name === void 0 : text(l.name)) && amount(l.price) && (l.was === void 0 || amount(l.was)) && STATES.includes(l.state) && amount(l.checked) && text(l.by) && maybe(l.asked) && Object.entries(l.has).every(([f, x]) => feature(f, t) && typeof x === "boolean");
+var goodListing = (l, t) => text(l.id) && !!l.home && kind(l.home, t) && text(l.area) && (t.areas ? l.name === void 0 : text(l.name)) && amount(l.price) && (l.was === void 0 || amount(l.was)) && (l.prices === void 0 || l.prices.every((p) => amount(p.at) && amount(p.price) && text(p.by))) && STATES.includes(l.state) && amount(l.checked) && text(l.by) && maybe(l.asked) && Object.entries(l.has).every(([f, x]) => feature(f, t) && typeof x === "boolean");
 var goodViewing = (v) => text(v.id) && text(v.listing) && amount(v.at) && text(v.by) && maybe(v.why) && ["booked", "done", "missed", "off"].includes(v.state) && (v.said === void 0 || ["liked", "unsure", "no"].includes(v.said));
 var goodScore = (s) => (s.n === null || amount(s.n) && s.n <= 100) && s.why.every(text) && text(s.next) && text(s.mark) && amount(s.at);
 
@@ -254,9 +257,9 @@ function nextOf(b, d) {
   return stageOf(b) === 0 ? { what: "First call", due: b.log[0].at, kind: "first" } : null;
 }
 var unplanned = (buyers, d) => buyers.filter((b) => isOpen(b) && !nextOf(b, d));
-var refused = (d, buyer, listing) => d.viewings.some((v) => v.buyer === buyer && v.listing === listing && v.said === "no");
+var refused = (d, b, listing) => b.picks?.[listing]?.said === "no" || d.viewings.some((v) => v.buyer === b.id && v.listing === listing && v.said === "no");
 var rank = (list, now) => list.flatMap(({ it, l, f }) => f ? [{ it, ...f, stale: isStale(l, now), n: order(f, l, now) }] : []).sort((a, b) => b.n - a.n);
-var homesFor = (b, d, now) => rank(d.listings.filter((l) => l.state === "Available" && !refused(d, b.id, l.id)).map((l) => ({ it: l, l, f: fit(l, b, tradeOf(d.agency)) })), now);
+var homesFor = (b, d, now) => rank(d.listings.filter((l) => l.state === "Available" && !refused(d, b, l.id)).map((l) => ({ it: l, l, f: fit(l, b, tradeOf(d.agency)) })), now);
 
 // src/lib/score.ts
 var FRESH = 7;
