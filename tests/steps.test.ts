@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { checkedText, fit, isStale, type Listing, type Needs } from "../src/lib/homes.ts";
 import { callList, lookOf, read, stageOf, type Buyer, type Data } from "../src/lib/nebula.ts";
 import { changes, readNote, saveNote, whoIn } from "../src/lib/note.ts";
-import { sources, stops, toCsv } from "../src/lib/report.ts";
+import { latest, offers, sources, stops, toCsv, wanted, week } from "../src/lib/report.ts";
 import { sample } from "../src/lib/sample.ts";
 import { assign, booked, buyersFor, hint, homesFor, isLate, logged, nextOf, seen, stepText, summary, takeHint, unplanned } from "../src/lib/steps.ts";
 import { dayFrom } from "../src/lib/words.ts";
@@ -162,4 +162,28 @@ test("the spreadsheet is safe to open", () => {
   const data = d(), csv = toCsv(data, [{ ...who(data, "Lena"), name: '=HYPERLINK("x")' }, who(data, "Rohan")], now).split("\r\n");
   assert.match(csv[1], /^"'=HYPERLINK\(""x""\)","3-bed, Downtown","3400000","Property portal","Spoke","Sara","2026-12-30","0","None",""$/);
   assert.match(csv[2], /"Send the offer letter","2026-12-30"$/);
+});
+
+test("the extra cards count real things", () => {
+  const data = sample(now);
+  const news = latest(data.buyers, 6);
+  assert.equal(news.length, 6);
+  assert.ok(news.every((x, i) => i === 0 || news[i - 1].at >= x.at));
+  const open = data.buyers.filter((b) => !b.log.some((e) => e.kind === "deal" || e.kind === "lost"));
+  const w = wanted(data.buyers);
+  for (const { name, n } of w.areas) assert.equal(n, open.filter((b) => b.area === name || b.also.includes(name)).length);
+  for (const { name, n } of w.homes) assert.equal(n, open.filter((b) => b.home === name).length);
+  const o = offers(data.buyers, data, now);
+  assert.ok(o.none.every((b) => homesFor(b, data, now).length === 0));
+  assert.ok(o.ready.every((x) => !booked(data, x.b.id).some((v) => v.listing === x.home.id)));
+  assert.ok(!o.ready.some((x) => x.b.name === "Priya")); // her only match is already booked
+});
+
+test("the week holds every open plan once, with late ones under today", () => {
+  const data = sample(now);
+  const days = week(data, "Sara", now);
+  assert.equal(days.length, 7);
+  assert.deepEqual(days[0].plans.map((p) => p.text), ["Share two more flats", "Send the offer letter", "Viewing at 16:00"]);
+  const all = week(data, null, now).flatMap((x) => x.plans.map((p) => p.id));
+  assert.equal(new Set(all).size, all.length);
 });

@@ -8,6 +8,7 @@ import { unplanned } from "@/lib/steps";
 import { BuyerRow, many, Sheet, Title, type Page } from "./Bits";
 import { mine } from "./Buyers";
 import { Icon } from "./Icon";
+import { Week } from "./More";
 import { myViewings, ViewingList } from "./Viewings";
 
 const day = (at: number) => new Date(at).toLocaleDateString("en-CA");
@@ -77,6 +78,7 @@ export function Tasks(page: Page) {
           {bare.length > 0 && <section className="card"><h2>No next step</h2><p className="soft small">Plan something, so nobody is forgotten.</p><ul className="list">{bare.map((b) => <BuyerRow key={b.id} b={b} now={now} open={open} />)}</ul></section>}</div>
         <div className="left"><section className="card"><h2>Viewings</h2>{views.length ? <ViewingList {...page} list={views} /> : <p className="soft gap">Nothing booked.</p>}</section>{block("Today", today, "Nothing else today.")}{block("Later", later, "Nothing planned yet.")}{done.length > 0 && block("Done", done, "")}</div>
       </div>
+      <Week {...page} />
       {on && <Sheet label="New task" onClose={() => setOn(false)}><AddTask d={d} me={me} now={now} onDone={() => setOn(false)} /></Sheet>}
     </>
   );

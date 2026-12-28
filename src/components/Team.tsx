@@ -8,6 +8,7 @@ import { change } from "@/lib/store";
 import { Avatar } from "./Avatar";
 import { many, Sheet, Title, type Page } from "./Bits";
 import { Icon } from "./Icon";
+import { ByAgent, Latest } from "./More";
 
 export const GOALS = [["calls", "Calls today"], ["viewings", "Viewings this week"], ["offers", "Offers this week"]] as const;
 const role = (m: Member) => (m.owner ? "Owner" : m.role === "admin" ? "Agency admin" : "Agent");
@@ -42,7 +43,7 @@ function Access({ m, d, me, onClose }: { m: Member; d: Data; me: Member; onClose
   );
 }
 
-export function Team({ d, now, me, go }: Page) {
+export function Team({ d, now, me, go, open }: Page) {
   const [who, setWho] = useState<string>();
   const [on, setOn] = useState(false);
   const plan = PLANS[d.agency.plan];
@@ -98,6 +99,7 @@ export function Team({ d, now, me, go }: Page) {
           ))}
         </div>
       </section>
+      <div className="halves"><ByAgent d={d} /><Latest buyers={d.buyers} now={now} open={open} n={5} /></div>
       {picked && <Access m={picked} d={d} me={me} onClose={() => setWho(undefined)} />}
       {on && (
         <Sheet label="Invite someone" onClose={() => setOn(false)}>

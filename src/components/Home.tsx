@@ -5,6 +5,7 @@ import { unplanned } from "@/lib/steps";
 import { dayFrom } from "@/lib/words";
 import { many, BuyerRow, Funnel, Stat, Title, type Page } from "./Bits";
 import { AddBuyer, LogTiles, mine } from "./Buyers";
+import { Latest, NoHome, Offers } from "./More";
 import { QuickNote } from "./Note";
 import { Planned, Sources, Stops } from "./Report";
 import { myTasks, TaskList } from "./Tasks";
@@ -40,11 +41,11 @@ function Activity({ d, agent, now }: { d: Data; agent: string; now: number }) {
   );
 }
 
-function First({ title, none, list, now, open, go, to = "buyers" }: { title: string; none: string; to?: string; list: ReturnType<typeof callList> } & Pick<Page, "now" | "open" | "go">) {
+function First({ title, none, list, now, open, go, to = "buyers", max = 4 }: { title: string; none: string; to?: string; max?: number; list: ReturnType<typeof callList> } & Pick<Page, "now" | "open" | "go">) {
   return (
     <section className="card">
-      <div className="head"><h2>{title}</h2>{list.length > 4 && <button type="button" className="text-link" onClick={() => go(to)}>See all {list.length}</button>}</div>
-      {list.length ? <ul className="list">{list.slice(0, 4).map((b) => <BuyerRow key={b.id} b={b} now={now} open={open} />)}</ul> : <p className="soft gap">{none}</p>}
+      <div className="head"><h2>{title}</h2>{list.length > max && <button type="button" className="text-link" onClick={() => go(to)}>See all {list.length}</button>}</div>
+      {list.length ? <ul className="list">{list.slice(0, max).map((b) => <BuyerRow key={b.id} b={b} now={now} open={open} />)}</ul> : <p className="soft gap">{none}</p>}
     </section>
   );
 }
@@ -68,9 +69,8 @@ export function AgentHome(page: Page) {
         <div className="left">
           <div className="stats">{GOALS.map(([key, name]) => { const left = d.targets[key] - done[key]; return <Stat key={key} name={name} value={done[key]} note={`Target ${d.targets[key]}`} badge={left > 0 ? `${left} to go` : "Done"} look={left > 0 ? "wait" : "good"} />; })}</div>
           <Funnel buyers={own} />
-          <div className={bare.length ? "halves soon" : "soon"}>
+          <div className="soon">
             <section className="card"><div className="head"><h2>Today</h2><button type="button" className="text-link" onClick={() => go("tasks")}>To do list</button></div>{views.length > 0 && <ViewingList {...page} list={views} />}{tasks.length ? <TaskList {...page} tasks={tasks} /> : !views.length && <p className="soft gap">Nothing else today.</p>}</section>
-            {bare.length > 0 && <First title="No next step" none="" list={bare} now={now} open={open} go={go} to="buyers/plan" />}
           </div>
           <Activity d={d} agent={me.name} now={now} />
         </div>
@@ -79,6 +79,12 @@ export function AgentHome(page: Page) {
           {fresh.length > 0 && <First title="New to you" none="" list={fresh} now={now} open={open} go={go} />}
           {calls[0] && <section className="card tint quick"><p className="soft small">Quick log</p><h2 className="ask">What happened with {calls[0].name}?</h2><LogTiles b={calls[0]} me={me} /></section>}
           <First title="Call next" none="Nobody is waiting for a call." list={calls} now={now} open={open} go={go} />
+          <NoHome buyers={own} d={d} now={now} open={open} />
+        </div>
+        <div className="more">
+          {bare.length > 0 && <div className="soon"><First title="No next step" none="" list={bare} now={now} open={open} go={go} to="buyers/plan" /></div>}
+          <Offers buyers={own} d={d} now={now} open={open} />
+          <Latest buyers={own} now={now} open={open} />
         </div>
       </div>
     </>
@@ -92,6 +98,7 @@ export function AdminHome({ d, now, me, open, go }: Page) {
   const quiet = callList(live, now).filter((b) => lookOf(b, now) === "quiet");
   const waiting = [...loose, ...quiet.filter((b) => b.agent)];
   const touch = inTouch(all, now);
+  const views = myViewings(d, me);
   const got = earned(all, d.fee, now);
   return (
     <>
@@ -107,8 +114,13 @@ export function AdminHome({ d, now, me, open, go }: Page) {
           <div className="halves"><Sources d={d} /><Stops d={d} now={now} /></div>
         </div>
         <div className="right">
-          <div className="tinted"><First title="Needs you" none="Nothing needs you right now." list={waiting} now={now} open={open} go={go} /></div>
+          <div className="tinted"><First title="Needs you" none="Nothing needs you right now." max={6} list={waiting} now={now} open={open} go={go} /></div>
           <Planned d={d} go={go} />
+        </div>
+        <div className="more">
+          <section className="card"><div className="head"><h2>Viewings booked</h2><button type="button" className="text-link" onClick={() => go("tasks")}>To do list</button></div>{views.length ? <ViewingList d={d} now={now} me={me} open={open} go={go} list={views.slice(0, 4)} /> : <p className="soft gap">Nothing booked.</p>}</section>
+          <Offers buyers={live} d={d} now={now} open={open} />
+          <Latest buyers={all} now={now} open={open} />
         </div>
       </div>
     </>

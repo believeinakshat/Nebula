@@ -7,6 +7,7 @@ import { change } from "@/lib/store";
 import { Avatar } from "./Avatar";
 import { many, Sheet, State, Stat, Tabs, Title } from "./Bits";
 import { Icon } from "./Icon";
+import { Touch } from "./More";
 import { PlanCard } from "./Plan";
 
 type Props = { d: Data; now: number; go: (page: string) => void };
@@ -63,6 +64,7 @@ export function PlatformHome({ d, now, go }: Props) {
             <div className="head"><h2 id="income">Income by plan</h2><b>{income(total)}</b></div>
             <ul className="funnel">{PLAN_IDS.map((id) => { const on = live.filter((a) => a.plan === id); const sum = monthly(on); return <li key={id}><span>{PLANS[id].name}<small>{many(on.length, "agency", "agencies")}</small></span><i><b style={{ width: `${total ? (sum / total) * 100 : 0}%` }} /></i><span>{income(sum)}</span></li>; })}</ul>
           </section>
+          <Touch rows={live} />
         </div>
         <div className="right">
           <section className="card tint"><h2>Look here first</h2>

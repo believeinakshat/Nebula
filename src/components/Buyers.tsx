@@ -2,15 +2,17 @@
 
 import { useState, type FormEvent } from "react";
 import { wantsOf } from "@/lib/homes";
-import { callList, has, isOpen, lookOf, money, stageOf, STAGES, type Buyer, type Data, type Kind } from "@/lib/nebula";
+import { callList, daysQuiet, has, isOpen, lookOf, money, stageOf, STAGES, type Buyer, type Data, type Kind } from "@/lib/nebula";
 import { toCsv } from "@/lib/report";
 import { may } from "@/lib/saas";
 import { isLate, logged, nextOf, stepText, unplanned } from "@/lib/steps";
 import { change } from "@/lib/store";
+import { ago, upper } from "@/lib/words";
 import { Avatar } from "./Avatar";
 import { many, Sheet, State, Tabs, Title, type Page } from "./Bits";
 import { Icon } from "./Icon";
 import { needsIn, NeedFields } from "./Homes";
+import { Wanted } from "./More";
 import { QuickNote } from "./Note";
 
 const SAID = { new: "Enquiry", call: "Call", viewing: "Viewing", offer: "Offer" };
@@ -94,7 +96,7 @@ export function Buyers({ d, now, me, open }: Page) {
         </div>
         {rows.length === 0 ? <p className="soft empty">{word ? "No buyer matches that." : "Nobody here right now."}</p> : (
           <table className="buyers">
-            <thead><tr>{["Buyer", "Stage", "Budget", ...(team ? ["Agent"] : []), "Next step", "Status"].map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead>
+            <thead><tr>{["Buyer", "Stage", "Budget", ...(team ? ["Agent"] : []), "Came from", "Last contact", "Next step", "Status"].map((x) => <th key={x} scope="col" className={x === "Came from" || x === "Last contact" ? "extra" : undefined}>{x}</th>)}</tr></thead>
             <tbody>
               {rows.map((b) => { const next = nextOf(b, d); return (
                 <tr key={b.id} onClick={() => open(b.id)}>
@@ -102,6 +104,7 @@ export function Buyers({ d, now, me, open }: Page) {
                   <td>{STAGES[stageOf(b)]}</td>
                   <td className="wide">{b.value ? money(b.value) : "Not asked"}</td>
                   {team && <td className="wide">{b.agent ?? "No agent"}</td>}
+                  <td className="extra">{b.source}</td><td className="extra">{upper(ago(daysQuiet(b, now)))}</td>
                   <td className="next">{!isOpen(b) ? "" : next ? <span className={isLate(next, now) ? "bad" : undefined}>{stepText(next, now)}</span> : <span className="bad">None yet</span>}</td>
                   <td><State look={lookOf(b, now)}>{has(b, "lost") ? "Not buying" : undefined}</State></td>
                 </tr>
@@ -110,6 +113,7 @@ export function Buyers({ d, now, me, open }: Page) {
           </table>
         )}
       </section>
+      {live.length > 0 && <Wanted buyers={all} />}
     </>
   );
 }

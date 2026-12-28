@@ -10,6 +10,7 @@ import { many, Sheet, Title, type Page } from "./Bits";
 import { mine } from "./Buyers";
 import { AreaList, Reasons } from "./Homes";
 import { Icon } from "./Icon";
+import { NoHome } from "./More";
 
 const LOOK = { Available: "good", Reserved: "wait", Sold: "off" } as const;
 const clear = (e: FormEvent<HTMLInputElement>) => e.currentTarget.setCustomValidity("");
@@ -56,7 +57,7 @@ export function Listings({ d, now, me, open }: Page) {
   return (
     <>
       <Title says={old ? `${many(old, "home needs", "homes need")} a check. Prices and availability change, so look again after a week.` : "Every home was checked in the last week."} side={canEdit && <button type="button" className="btn main" onClick={() => setOn("new")}><Icon name="plus" />Add listing</button>}>{many(free.length, "home")} available</Title>
-      <div className="grid">
+      <div className="grid homes-grid">
         {d.listings.map((l) => {
           const fit = buyersFor(l, all, d, now);
           const live = l.state !== "Sold";
@@ -77,6 +78,7 @@ export function Listings({ d, now, me, open }: Page) {
             </section>
           );
         })}
+        <NoHome buyers={all} d={d} now={now} open={open} />
       </div>
       {on && <Sheet label={picked ? `Check ${titleOf(picked)}` : "New listing"} onClose={() => setOn(undefined)}><HomeForm l={picked} d={d} me={me} onDone={() => setOn(undefined)} /></Sheet>}
     </>
