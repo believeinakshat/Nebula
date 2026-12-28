@@ -4,18 +4,21 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "logins": "node scripts/logins.mjs",
     "build": "next build",
     "export": "node scripts/export.mjs",
-    "test": "node --experimental-strip-types --no-warnings --test tests/*.test.ts",
+    "test": "node --experimental-strip-types --no-warnings --test tests/*.test.*",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests scripts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

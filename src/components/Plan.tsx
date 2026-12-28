@@ -1,6 +1,7 @@
 "use client";
 
 import { fits, PLAN_IDS, PLANS, seatsUsed, type PlanId } from "@/lib/saas";
+import { useSession } from "@/lib/cloud";
 import { sample } from "@/lib/sample";
 import { change } from "@/lib/store";
 import { many, Title, type Page } from "./Bits";
@@ -14,6 +15,7 @@ export const PlanCard = ({ id, on, children }: { id: PlanId; on?: boolean; child
 
 /** The agency's own subscription and settings. */
 export function Plan({ d, me }: Page) {
+  const online = useSession().at === "in";
   const used = seatsUsed(d.members);
   const now = PLANS[d.agency.plan];
   const fee = (by: number) => change((x) => ({ ...x, fee: Math.min(10, Math.max(0.5, x.fee + by)) }), "");
@@ -33,7 +35,7 @@ export function Plan({ d, me }: Page) {
           );
         })}
       </div>
-      <p className="hint">These are example prices. Nebula is a demo, so nobody is charged.</p>
+      <p className="hint">These are example prices. Nobody is charged.</p>
       <div className="halves">
         <section className="card">
           <h2>Agency details</h2>
@@ -43,14 +45,14 @@ export function Plan({ d, me }: Page) {
           </form>
           <div className="step"><span id="fee">Your fee on a sale</span><button type="button" className="round" onClick={() => fee(-0.5)} aria-label="Lower fee">−</button><output aria-labelledby="fee">{d.fee}%</output><button type="button" className="round" onClick={() => fee(0.5)} aria-label="Higher fee">+</button></div>
         </section>
-        <section className="card">
+        {online ? <section className="card"><h2>Who can see your data</h2><p className="soft gap">Your team, and no other agency. Agents see their own buyers unless you let them see everyone&apos;s.</p><p className="soft gap">Nebula&apos;s platform pages only show totals. As with any online service, whoever runs the database could still open it.</p><p className="soft gap">Admins can save all buyers as a file on the Buyers page.</p></section> : <section className="card">
           <h2>Use your own buyers</h2>
           <p className="soft gap">Start with an empty agency, or go back to the made-up one.</p>
           <div className="acts gap">
             <button type="button" className="btn" onClick={() => change((x) => ({ ...x, mine: true, buyers: [], tasks: [], viewings: [], listings: [] }), "Buyers, plans and homes cleared.")}>Clear everything</button>
             <button type="button" className="btn" onClick={() => change((x, at) => ({ ...sample(at), who: "Layla" }), "The sample agency is back.")}>Use the sample</button>
           </div>
-        </section>
+        </section>}
       </div>
     </>
   );

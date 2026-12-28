@@ -19,8 +19,9 @@ export const GRANTS = {
 export type Grant = keyof typeof GRANTS;
 export const EVERYDAY: Grant[] = ["add", "deal"];
 
-export type Member = { name: string; role: "agent" | "admin"; owner: boolean; state: "active" | "invited" | "paused"; can: Grant[] };
-export type Agency = { name: string; plan: PlanId; state: "active" | "paused" | "waiting"; agents: number; open: number; touch: number | null; deals: number };
+/** `id` and `email` only exist for real accounts. */
+export type Member = { id?: string; email?: string; name: string; role: "agent" | "admin"; owner: boolean; state: "active" | "invited" | "paused"; can: Grant[] };
+export type Agency = { id?: string; name: string; plan: PlanId; state: "active" | "paused" | "waiting"; agents: number; open: number; touch: number | null; deals: number };
 
 /** Admins may do everything. Agents may do what their admin switched on. */
 export const may = (m: Member, what: Grant) => m.role === "admin" || m.can.includes(what);

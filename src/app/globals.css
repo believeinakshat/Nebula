@@ -531,3 +531,26 @@ dialog.side .sheet { flex: 1; overflow-y: auto; }
 @media (min-width: 901px) { .cols:has(.day) .more > :last-child { grid-row: 1; } }
 .finder { gap: 20px; }
 @media (max-width: 640px) { .stat > b { font-size: 1.125rem; } }
+
+/* Signing in */
+.door { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: stretch; }
+.door > .card { display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: clamp(18px, 6vw, 72px); }
+.door > .card > * { width: 100%; max-width: 420px; margin-inline: auto; }
+.door .btn { min-height: 48px; }
+.door .plain li { justify-content: flex-start; gap: 12px; }
+.door .plain svg { flex: none; color: var(--link); }
+.form input { width: 100%; }
+.secret { position: relative; display: block; }
+.secret input { padding-right: 76px; }
+.secret button { position: absolute; inset: 0 16px 0 auto; min-height: 44px; }
+.field small { font-weight: 500; }
+.between { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.me { padding: 4px 16px 4px 5px; }
+@media (max-width: 760px) { .door { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .name.shown small { white-space: normal; }
+  .name.shown > span { position: static; width: auto; height: auto; clip-path: none; } .name.shown { gap: 9px; margin-right: auto; }
+  .me { max-width: 170px; margin-left: auto; } .me span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .enter { padding-inline: 12px; font-size: 0.875rem; } .top:has(.enter) .viewer select { width: 112px; }
+}
+.name.shown small { max-width: none; }

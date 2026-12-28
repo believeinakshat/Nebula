@@ -29,12 +29,21 @@ One admin is the owner. Only the owner can change the plan, and nobody can remov
 - **Access is per person.** Adding buyers, recording deals, adding homes, seeing the whole team and downloading buyers each have their own switch.
 - **Seats follow the plan.** Invited people hold a seat. Pausing someone frees it, and their open buyers go back to "No agent".
 
+## Accounts
+
+Nebula can run as a demo only, or with real accounts next to the demo.
+
+- People sign up with an email and password, start an agency or join one that invited them. The platform team approves new agencies.
+- Each agency's data is kept apart, and agents only get their own buyers unless an admin allows more. The rules are in the database ([supabase/setup.sql](supabase/setup.sql)), so changing the page in a browser doesn't get around them. `npm test` tries to break them.
+- If two people change the same buyer at once, the second one is told instead of overwriting the first. If the connection drops, changes wait and save when it's back.
+- To try it on your own computer without Supabase, run `npm run logins`. To turn it on for real, follow [docs/logins.md](docs/logins.md).
+
 ## Limits
 
-- This is a working demo. You switch between people from a menu, so there are no logins and the access rules aren't real security.
+- In the demo you switch between people from a menu, so its access rules aren't real security. With accounts turned on, the database enforces them.
 - The note reader only knows common words in English, and only the areas in its list or on your homes.
-- Everything is saved in one browser. A team can't share it yet.
-- The people, agencies, homes and prices are made up. No email is sent and nobody is charged.
+- The demo is saved in one browser. A team shares its work only with accounts.
+- The people, agencies, homes and prices in the demo are made up. Nobody is charged, and admins send invites from their own email.
 
 ## Run it
 

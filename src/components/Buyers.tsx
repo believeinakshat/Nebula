@@ -6,6 +6,7 @@ import { daysQuiet, has, isOpen, money, stageOf, STAGES, type Buyer, type Data, 
 import { toCsv } from "@/lib/report";
 import { may } from "@/lib/saas";
 import { isLate, logged, lookIn, needCall, nextOf, stepText, unplanned } from "@/lib/steps";
+import { useSession } from "@/lib/cloud";
 import { change } from "@/lib/store";
 import { ago, dayFrom, upper } from "@/lib/words";
 import { Avatar } from "./Avatar";
@@ -45,6 +46,7 @@ export function LogTiles({ b, me }: { b: Buyer; me: Page["me"] }) {
 const SOURCES = ["Website", "Property portal", "Referral", "Walk-in"];
 /** Only the name is needed. The rest can wait until the first call. */
 export function BuyerForm({ me, d, onDone }: Pick<Page, "me" | "d"> & { onDone: () => void }) {
+  const online = useSession().at === "in";
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -63,7 +65,7 @@ export function BuyerForm({ me, d, onDone }: Pick<Page, "me" | "d"> & { onDone: 
       <NeedFields d={d} />
       <label className="field">Came from<select name="source">{SOURCES.map((s) => <option key={s}>{s}</option>)}</select></label>
       <div className="acts"><button type="submit" className="btn main">Add buyer</button><button type="button" className="btn" onClick={onDone}>Cancel</button></div>
-      <p className="soft small">Saved only in this browser. Please don&apos;t add phone numbers or other private details.</p>
+      <p className="soft small">{online ? "Saved online for your agency. Other agencies can't see it." : "Saved only in this browser. Please don't add phone numbers or other private details."}</p>
     </form>
   );
 }

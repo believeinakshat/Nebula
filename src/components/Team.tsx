@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { invite as sendInvite, useSession } from "@/lib/cloud";
 import { isOpen, lookOf, progress, type Data } from "@/lib/nebula";
 import { EVERYDAY, GRANTS, hasRoom, may, PLANS, seatsUsed, type Grant, type Member } from "@/lib/saas";
 import { unplanned } from "@/lib/steps";
@@ -14,15 +15,29 @@ export const GOALS = [["calls", "Calls today"], ["viewings", "Viewings this week
 const role = (m: Member) => (m.owner ? "Owner" : m.role === "admin" ? "Agency admin" : "Agent");
 const set = (name: string, next: Partial<Member>) => (d: Data): Data => ({ ...d, members: d.members.map((m) => (m.name === name ? { ...m, ...next } : m)) });
 
+/** Nebula doesn't send the invite itself, so the admin does, from their own email. */
+function Share({ m, agency }: { m: Pick<Member, "name" | "email">; agency: string }) {
+  const [copied, setCopied] = useState(false);
+  const link = location.origin + location.pathname;
+  const text = `Hi ${m.name},\n\nJoin ${agency} on Nebula: ${link}\n\nCreate an account with this email address (${m.email}), and the invite will be waiting for you.`;
+  return (
+    <div className="gap"><p className="soft">{m.name} needs an account made with <b>{m.email}</b>. The invite is waiting there.</p>
+      <div className="acts gap"><a className="btn main" href={`mailto:${encodeURIComponent(m.email!)}?subject=${encodeURIComponent(`Join ${agency} on Nebula`)}&body=${encodeURIComponent(text)}`}>Write the email</a>
+        <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}>{copied ? "Copied" : "Copy the message"}</button></div></div>
+  );
+}
+
 /** What one person may do. Changes work at once. */
 function Access({ m, d, me, onClose }: { m: Member; d: Data; me: Member; onClose: () => void }) {
   const theirs = d.buyers.filter((b) => b.agent === m.name && isOpen(b)).length;
+  const online = useSession().at === "in";
   const locked = m.owner || m.name === me.name;
   const done = (next: (d: Data) => Data, note: string) => { change(next, note); onClose(); };
   const grant = (g: Grant) => change(set(m.name, { can: m.can.includes(g) ? m.can.filter((x) => x !== g) : [...m.can, g] }), "");
   return (
     <Sheet label={`${m.name}'s access`} side onClose={onClose}>
-      <div className="who"><Avatar name={m.name} /><div><h2>{m.name}</h2><p className="soft small">{role(m)}, {many(theirs, "open buyer")}</p></div></div>
+      <div className="who"><Avatar name={m.name} /><div><h2>{m.name}</h2><p className="soft small">{role(m)}, {many(theirs, "open buyer")}{m.email && <><br />{m.email}</>}</p></div></div>
+      {online && m.state === "invited" && m.email && <Share m={m} agency={d.agency.name} />}
       <h3>What {m.name} can do</h3>
       {m.role === "admin" ? <p className="soft gap">{m.owner ? "The owner can do everything, and is the only one who can change the plan." : "Agency admins can do everything except change the plan."}</p> : (
         <ul className="switches">
@@ -31,7 +46,7 @@ function Access({ m, d, me, onClose }: { m: Member; d: Data; me: Member; onClose
       )}
       {locked ? <p className="hint gap">{m.owner ? "The owner always keeps full access, so the agency can't lock itself out." : "Ask another admin to change your own access."}</p> : (
         <div className="acts gap">
-          {m.state === "invited" && <button type="button" className="btn main" onClick={() => done(set(m.name, { state: "active" }), `${m.name} joined the team.`)}>Accept as {m.name}</button>}
+          {m.state === "invited" && !online && <button type="button" className="btn main" onClick={() => done(set(m.name, { state: "active" }), `${m.name} joined the team.`)}>Accept as {m.name}</button>}
           {m.state === "active" && <button type="button" className="btn" onClick={() => done(set(m.name, { role: m.role === "admin" ? "agent" : "admin" }), m.role === "admin" ? `${m.name} is an agent now.` : `${m.name} is an agency admin now.`)}>{m.role === "admin" ? "Make agent" : "Make agency admin"}</button>}
           {m.state === "paused"
             ? <button type="button" className="btn" disabled={!hasRoom(d.members, d.agency.plan)} onClick={() => done(set(m.name, { state: "active" }), `${m.name} is back.`)}>Turn access on</button>
@@ -46,6 +61,8 @@ function Access({ m, d, me, onClose }: { m: Member; d: Data; me: Member; onClose
 export function Team({ d, now, me, go, open }: Page) {
   const [who, setWho] = useState<string>();
   const [on, setOn] = useState(false);
+  const [error, setError] = useState("");
+  const online = useSession().at === "in";
   const plan = PLANS[d.agency.plan];
   const used = seatsUsed(d.members);
   const picked = d.members.find((m) => m.name === who);
@@ -57,6 +74,13 @@ export function Team({ d, now, me, go, open }: Page) {
     const field = e.currentTarget.elements.namedItem("person") as HTMLInputElement;
     const name = field.value.trim();
     if (!name || d.members.some((m) => m.name.toLowerCase() === name.toLowerCase())) { field.setCustomValidity(name ? "That name is taken." : "Type a name first."); field.reportValidity(); return; }
+    if (online) {
+      const email = String(form.get("email")).trim().toLowerCase();
+      const button = e.currentTarget.querySelector<HTMLButtonElement>("[type=submit]")!;
+      button.disabled = true; setError("");
+      void sendInvite(name, email, String(form.get("role"))).then((says) => { button.disabled = false; setError(says); if (!says) { setOn(false); setWho(name); } });
+      return;
+    }
     change((x) => ({ ...x, mine: true, members: [...x.members, { name, role: form.get("role") === "admin" ? "admin" : "agent", owner: false, state: "invited", can: [...EVERYDAY] }] }), `${name} is invited.`);
     setOn(false);
   };
@@ -64,7 +88,7 @@ export function Team({ d, now, me, go, open }: Page) {
   const full = !hasRoom(d.members, d.agency.plan);
   return (
     <>
-      <Title says={full ? "Every seat is taken. Pause someone or move to a bigger plan." : "Choose a person to change what they can do."} side={full ? <button type="button" className="btn main" onClick={() => go("plan")}>See plans</button> : <button type="button" className="btn main" onClick={() => setOn(true)}><Icon name="plus" />Invite someone</button>}>{used} of {plan.seats} seats used</Title>
+      <Title says={full ? "Every seat is taken. Pause someone or move to a bigger plan." : "Choose a person to change what they can do."} side={full ? <button type="button" className="btn main" onClick={() => go("plan")}>See plans</button> : <button type="button" className="btn main" onClick={() => { setError(""); setOn(true); }}><Icon name="plus" />Invite someone</button>}>{used} of {plan.seats} seats used</Title>
       <section className="card">
         <table className="team">
           <thead><tr>{HEADS.map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead>
@@ -106,8 +130,10 @@ export function Team({ d, now, me, go, open }: Page) {
           <form className="form" onSubmit={invite}>
             <h2>Invite someone</h2>
             <label className="field">Name<input name="person" maxLength={20} required autoComplete="off" onInput={(e) => e.currentTarget.setCustomValidity("")} /></label>
+            {online && <label className="field">Email<input name="email" type="email" required maxLength={254} autoComplete="off" /></label>}
             <label className="field">Role<select name="role"><option value="agent">Agent</option><option value="admin">Agency admin</option></select></label>
-            <p className="soft small">This is a demo, so no email goes out. Open the person afterwards to accept the invite for them.</p>
+            {error && <p className="bad" role="alert">{error}</p>}
+            <p className="soft small">{online ? "Next, you'll get a message to send them." : "This is a demo, so no email goes out. Open the person afterwards to accept the invite for them."}</p>
             <div className="acts"><button type="submit" className="btn main">Invite</button><button type="button" className="btn" onClick={() => setOn(false)}>Cancel</button></div>
           </form>
         </Sheet>

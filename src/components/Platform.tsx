@@ -13,11 +13,12 @@ import { PlanCard } from "./Plan";
 type Props = { d: Data; now: number; go: (page: string) => void };
 /** Every agency as totals. The agency in this browser is counted the same way as the made-up ones. */
 const agencies = (d: Data, now: number): (Agency & { own?: boolean })[] => [
-  { ...d.agency, own: true, agents: seatsUsed(d.members), open: d.buyers.filter(isOpen).length, touch: inTouch(d.buyers, now), deals: d.buyers.filter((b) => has(b, "deal")).length },
+  ...(d.staff ? [] : [{ ...d.agency, own: true, agents: seatsUsed(d.members), open: d.buyers.filter(isOpen).length, touch: inTouch(d.buyers, now), deals: d.buyers.filter((b) => has(b, "deal")).length }]),
   ...d.others,
 ];
+const keyOf = (a: Agency) => a.id ?? a.name; // two real agencies can share a name
 const patch = (a: Agency & { own?: boolean }, next: Partial<Pick<Agency, "state" | "plan">>) => (d: Data): Data =>
-  a.own ? { ...d, agency: { ...d.agency, ...next } } : { ...d, others: d.others.map((x) => (x.name === a.name ? { ...x, ...next } : x)) };
+  a.own ? { ...d, agency: { ...d.agency, ...next } } : { ...d, others: d.others.map((x) => (keyOf(x) === keyOf(a) ? { ...x, ...next } : x)) };
 const income = (n: number) => `AED ${n.toLocaleString("en-GB")}`;
 const Status = ({ a }: { a: Agency }) => a.state === "active" ? <State look={health(a.touch).look}>{health(a.touch).label}</State> : a.state === "waiting" ? <State look="due">Wants to join</State> : <span className="badge off">Paused</span>;
 const next = (a: Agency) => a.state === "waiting" ? "Signed up. Check them and approve." : health(a.touch).next;
@@ -49,7 +50,7 @@ export function PlatformHome({ d, now, go }: Props) {
   const waiting = all.filter((a) => a.state === "waiting");
   const help = [...waiting, ...live.filter((a) => health(a.touch).look !== "fresh").sort((a, b) => (a.touch ?? -1) - (b.touch ?? -1))];
   const total = monthly(all);
-  const picked = all.find((a) => a.name === who);
+  const picked = all.find((a) => keyOf(a) === who);
   return (
     <>
       <Title says="You see how each agency is doing, never who their buyers are." side={<button type="button" className="btn" onClick={() => go("agencies")}>See all agencies</button>}>{help.length ? `${many(help.length, "agency needs", "agencies need")} you` : "Every agency is doing well"}</Title>
@@ -68,7 +69,7 @@ export function PlatformHome({ d, now, go }: Props) {
         </div>
         <div className="right">
           <section className="card tint"><h2>Look here first</h2>
-            {help.length ? <ul className="list">{help.map((a) => <li key={a.name}><button type="button" onClick={() => setWho(a.name)}><Avatar name={a.name} /><span><b>{a.name}</b><small>{next(a)}</small></span><Icon name="next" size={18} /></button></li>)}</ul> : <p className="soft gap">Nobody needs help right now.</p>}
+            {help.length ? <ul className="list">{help.map((a) => <li key={keyOf(a)}><button type="button" onClick={() => setWho(keyOf(a))}><Avatar name={a.name} /><span><b>{a.name}</b><small>{next(a)}</small></span><Icon name="next" size={18} /></button></li>)}</ul> : <p className="soft gap">Nobody needs help right now.</p>}
           </section>
         </div>
       </div>
@@ -83,7 +84,7 @@ export function Agencies({ d, now }: Props) {
   const [find, setFind] = useState("");
   const all = agencies(d, now);
   const rows = all.filter((a) => (tab === "all" || a.state === tab) && a.name.toLowerCase().includes(find.trim().toLowerCase()));
-  const picked = all.find((a) => a.name === who);
+  const picked = all.find((a) => keyOf(a) === who);
   const n = (state: Agency["state"]) => all.filter((a) => a.state === state).length;
   return (
     <>
@@ -94,8 +95,8 @@ export function Agencies({ d, now }: Props) {
           <table className="buyers">
             <thead><tr>{["Agency", "Plan", "People", "Open buyers", "Deals", "Status"].map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead>
             <tbody>{rows.map((a) => (
-              <tr key={a.name} onClick={() => setWho(a.name)}>
-                <th scope="row"><button type="button" onClick={(e) => { e.stopPropagation(); setWho(a.name); }}><Avatar name={a.name} /><span>{a.name}<small>{a.own ? "The one in this browser" : income(PLANS[a.plan].price)}</small></span></button></th>
+              <tr key={keyOf(a)} onClick={() => setWho(keyOf(a))}>
+                <th scope="row"><button type="button" onClick={(e) => { e.stopPropagation(); setWho(keyOf(a)); }}><Avatar name={a.name} /><span>{a.name}<small>{a.own ? "The one in this browser" : income(PLANS[a.plan].price)}</small></span></button></th>
                 <td>{PLANS[a.plan].name}</td><td className="wide">{a.agents}</td><td className="wide">{a.open}</td><td className="wide">{a.deals}</td><td><Status a={a} /></td>
               </tr>
             ))}</tbody>
@@ -111,7 +112,7 @@ export function Plans({ d, now }: Props) {
   const live = agencies(d, now).filter((a) => a.state === "active");
   return (
     <>
-      <Title says="Example prices, used across the demo. Nobody is charged.">Three plans</Title>
+      <Title says="Example prices. Nobody is charged.">Three plans</Title>
       <div className="grid three">{PLAN_IDS.map((id) => { const on = live.filter((a) => a.plan === id); return <PlanCard key={id} id={id}><span className="badge wait">{many(on.length, "active agency", "active agencies")}</span><p className="soft small">{income(monthly(on))} a month in all</p></PlanCard>; })}</div>
     </>
   );

@@ -11,7 +11,8 @@ if (existsSync(target) && readdirSync(target).length && !existsSync(resolve(targ
   throw new Error(`${target} holds something else, so nothing was changed`);
 }
 
-execSync("npx next build", { stdio: "inherit", env: { ...process.env, NEBULA_PATH: `/${basename(target)}` } });
+// This copy is always just the demo, without logins.
+execSync("npx next build", { stdio: "inherit", env: { ...process.env, NEBULA_PATH: `/${basename(target)}`, NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "" } });
 rmSync(target, { recursive: true, force: true });
 // Only index.html and what it loads. The rest is for sites that Next.js serves itself.
 const unused = (name) => name.endsWith(".txt") || name.startsWith("_not-found") || name === "404.html";

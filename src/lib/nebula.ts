@@ -29,6 +29,8 @@ export type Targets = { calls: number; viewings: number; offers: number };
 /** `who` is the person using Nebula right now. Empty means the platform team. */
 export type Data = {
   v: 3; mine: boolean; saved: number; who: string;
+  /** Signed in as the platform team, so there is no agency of their own here. */
+  staff?: true;
   agency: { name: string; plan: PlanId; state: Agency["state"] };
   fee: number; members: Member[]; targets: Targets; buyers: Buyer[]; tasks: Task[]; viewings: Viewing[]; listings: Listing[]; others: Agency[];
 };
@@ -134,6 +136,13 @@ const maybe = (x: unknown) => x === undefined || text(x);
 const needs = (n: Needs) => (n.home === "" || HOMES.includes(n.home)) && text(n.area) && n.also.every(text) && amount(n.value) &&
   Object.entries(n.feel).every(([f, x]) => Object.hasOwn(FEATURES, f) && Object.hasOwn(FEELS, x as string));
 const amount = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0;
+export const goodBuyer = (b: Buyer, names: string[]) => text(b.id) && text(b.name) && needs(b) && text(b.source) && (b.agent === null || names.includes(b.agent)) &&
+  b.log.length > 0 && b.log.every((e) => amount(e.at) && KINDS.includes(e.kind) && maybe(e.why) && maybe(e.by)) && b.notes.every((n) => amount(n.at) && text(n.text) && text(n.by)) &&
+  (!b.wait || (text(b.wait.why) && amount(b.wait.until))) && (!b.handed || (amount(b.handed.at) && (b.handed.from === null || text(b.handed.from))));
+export const goodTask = (t: Task) => text(t.id) && text(t.what) && text(t.by) && amount(t.due) && typeof t.done === "boolean";
+export const goodListing = (l: Listing) => text(l.id) && HOMES.includes(l.home) && text(l.area) && amount(l.price) && (l.was === undefined || amount(l.was)) && ["Available", "Reserved", "Sold"].includes(l.state) &&
+  amount(l.checked) && text(l.by) && maybe(l.asked) && Object.entries(l.has).every(([f, x]) => Object.hasOwn(FEATURES, f) && typeof x === "boolean");
+export const goodViewing = (v: Viewing) => text(v.id) && amount(v.at) && text(v.by) && maybe(v.why) && ["booked", "done", "missed", "off"].includes(v.state) && (v.said === undefined || ["liked", "unsure", "no"].includes(v.said));
 /** Checks saved data before it's used, because anything can end up in a browser's storage. */
 export function read(raw: string | null): Data | null {
   try {
@@ -149,14 +158,8 @@ export function read(raw: string | null): Data | null {
       d.members.filter((m) => m.owner && m.role === "admin" && m.state === "active").length === 1 &&
       d.members.every((m) => ["agent", "admin"].includes(m.role) && ["active", "invited", "paused"].includes(m.state) && m.can.every((c) => Object.hasOwn(GRANTS, c))) &&
       whole(d.targets.calls) && whole(d.targets.viewings) && whole(d.targets.offers) &&
-      d.buyers.every((b) => text(b.id) && text(b.name) && needs(b) && text(b.source) && (b.agent === null || names.includes(b.agent)) &&
-        b.log.length > 0 && b.log.every((e) => amount(e.at) && KINDS.includes(e.kind) && maybe(e.why)) && b.notes.every((n) => amount(n.at) && text(n.text) && text(n.by)) &&
-        (!b.wait || (text(b.wait.why) && amount(b.wait.until))) && (!b.handed || (amount(b.handed.at) && (b.handed.from === null || text(b.handed.from))))) &&
-      d.tasks.every((t) => text(t.id) && text(t.what) && text(t.by) && amount(t.due) && typeof t.done === "boolean" && known(t.buyer)) &&
-      d.listings.every((l) => text(l.id) && HOMES.includes(l.home) && text(l.area) && amount(l.price) && (l.was === undefined || amount(l.was)) && ["Available", "Reserved", "Sold"].includes(l.state) &&
-        amount(l.checked) && text(l.by) && maybe(l.asked) && Object.entries(l.has).every(([f, x]) => Object.hasOwn(FEATURES, f) && typeof x === "boolean")) &&
-      d.viewings.every((v) => text(v.id) && known(v.buyer) && d.listings.some((l) => l.id === v.listing) && amount(v.at) && text(v.by) && maybe(v.why) &&
-        ["booked", "done", "missed", "off"].includes(v.state) && (v.said === undefined || ["liked", "unsure", "no"].includes(v.said))) &&
+      d.buyers.every((b) => goodBuyer(b, names)) && d.tasks.every((t) => goodTask(t) && known(t.buyer)) && d.listings.every(goodListing) &&
+      d.viewings.every((v) => goodViewing(v) && known(v.buyer) && d.listings.some((l) => l.id === v.listing)) &&
       d.others.every((a) => agency(a) && amount(a.agents) && amount(a.open) && amount(a.deals) && (a.touch === null || amount(a.touch)));
     return good ? d : null;
   } catch {

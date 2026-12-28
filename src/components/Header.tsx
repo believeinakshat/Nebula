@@ -1,8 +1,10 @@
 "use client";
 
 import { useSyncExternalStore, type ReactNode } from "react";
+import { hasLogins, leaveDemo, useSession } from "@/lib/cloud";
 import type { Data } from "@/lib/nebula";
 import { change } from "@/lib/store";
+import { Me } from "./Account";
 import { Icon, type IconName } from "./Icon";
 import { Logo } from "./Logo";
 import { Mark } from "./Mark";
@@ -39,6 +41,7 @@ export function Extras() {
 }
 
 export function Header({ d, kind, page, stopped, children }: { children?: ReactNode; d: Data; kind: keyof typeof PAGES; page: string; stopped: boolean }) {
+  const online = useSession().at === "in";
   const people = d.members.filter((m) => m.state === "active");
   return (
     <header className="top">
@@ -47,15 +50,16 @@ export function Header({ d, kind, page, stopped, children }: { children?: ReactN
       <nav className="pills" aria-label="Pages">
         {!stopped && PAGES[kind].map(([id, name]) => <a key={id} href={`#${id}`} aria-current={id === page ? "page" : undefined}>{name}</a>)}
       </nav>
-      <label className="viewer"><span className="sr">View as</span>
+      {online ? <Me me={d.members.find((m) => m.name === d.who)} /> : <label className="viewer"><span className="sr">View as</span>
         <select value={d.who} onChange={(e) => change((x) => ({ ...x, who: e.target.value }), "")}>
           {!people.some((m) => m.name === d.who) && d.who && <option>{d.who}</option>}
           <optgroup label="Agents">{people.filter((m) => m.role === "agent").map((m) => <option key={m.name} value={m.name}>{m.name}, agent</option>)}</optgroup>
           <optgroup label="Agency admins">{people.filter((m) => m.role === "admin").map((m) => <option key={m.name} value={m.name}>{m.name}, {m.owner ? "owner" : "admin"}</option>)}</optgroup>
           <optgroup label="Nebula"><option value="">Platform team</option></optgroup>
         </select>
-      </label>
+      </label>}
       {children}
+      {!online && hasLogins && <button type="button" className="btn enter" onClick={leaveDemo}>Sign in</button>}
       <span className={kind === "platform" ? "extras stay" : "extras"}><Extras /></span>
     </header>
   );
