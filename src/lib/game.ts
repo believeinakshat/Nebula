@@ -20,14 +20,14 @@ const fresh = (g: Game, slot: number): Lead => ({ slot, name: NAMES[g.next % NAM
 export function tick(g: Game, seconds: number): Game {
   if (g.left <= 0) return g;
   let next = { ...g, left: Math.max(0, g.left - seconds) };
-  next.leads = g.leads.map((s) => {
+  const leads = g.leads.map((s) => {
     const days = s.days + seconds / DAY;
     if (days < DARK) return { ...s, days };
     const lead = fresh(next, s.slot);
     next = { ...next, next: next.next + 1, lost: next.lost + 1, says: `${s.name} waited too long and left.` };
     return lead;
   });
-  return next;
+  return { ...next, leads };
 }
 
 export function call(g: Game, slot: number): Game {

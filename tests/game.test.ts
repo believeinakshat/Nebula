@@ -31,3 +31,16 @@ test("nothing changes after the round ends", () => {
   assert.equal(over.left, 0);
   assert.deepEqual(call(tick(over, 5), 0), over);
 });
+test("someone who leaves is counted once, and the next person takes their place", () => {
+  let g = newGame();
+  const seen = new Set(g.leads.map((l) => l.name));
+  while (g.left > 0) {
+    const before = g;
+    g = tick(g, 0.1);
+    const gone = before.leads.filter((l, i) => g.leads[i].name !== l.name).length;
+    assert.equal(g.lost - before.lost, gone);
+    for (const l of g.leads) seen.add(l.name);
+  }
+  assert.ok(g.lost >= 20 && g.lost <= 30, `lost ${g.lost}`); // five places, about seven seconds each
+  assert.equal(seen.size, 15);
+});
