@@ -66,3 +66,30 @@ dialog { border-color: transparent; border-radius: 32px; box-shadow: 14px 20px 4
   .stats { gap: 9px; }
   .leads { gap: 7px; }
 }
+
+/* Dropdown lists in the same clay. A browser that can't style them shows its own list. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { align-items: center; gap: 8px; white-space: nowrap; overflow: clip; }
+  select::picker-icon { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 3px 0 auto; border: solid currentColor; border-width: 0 2px 2px 0; border-radius: 1px; rotate: 45deg; opacity: 0.7; }
+  select:open { outline: none; box-shadow: var(--dent); }
+  select:open::picker-icon { margin-top: 4px; rotate: 225deg; }
+  ::picker(select) { min-width: max(anchor-size(width), 176px); max-width: calc(100vw - 24px); max-height: min(380px, 70vh); margin-block: 8px; padding: 8px; border: 0; border-radius: 24px; background: var(--card); color: var(--ink); box-shadow: var(--clay); }
+  optgroup { padding: 0; font-size: 0.8125rem; font-weight: 600; color: var(--soft); }
+  optgroup + optgroup { margin-top: 6px; }
+  optgroup::before { padding: 6px 14px; }
+  option { gap: 10px; min-height: 42px; padding: 8px 14px; border-radius: 16px; color: var(--ink); font-size: 0.9375rem; font-weight: 500; white-space: normal; }
+  option:hover, option:focus-visible { outline: none; background: var(--due-bg); }
+  option:checked { background: var(--sunk); box-shadow: var(--dent); color: var(--link); font-weight: 700; }
+  option:checked:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+  option::checkmark { order: 1; margin-left: auto; color: var(--link); }
+}
+@media (pointer: coarse) { option { min-height: 46px; } }
+
+/* The header sits inside the window's rounded corners, and only gets a background once the page scrolls under it. */
+.top { border-radius: 26px; }
+@media (max-width: 640px) { .top { background: none; } }
+@media (min-width: 641px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) { .top { background: none; animation: cover linear both; animation-timeline: scroll(); animation-range: 0 24px; } }
+}
+@keyframes cover { to { background: var(--window); border-radius: 0 0 26px 26px; } }

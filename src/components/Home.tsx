@@ -49,7 +49,7 @@ function Needs({ list, d, now, open, go }: { list: Buyer[] } & Pick<Page, "d" | 
       <div className="head"><h2>Needs you</h2>{list.length > 6 && <button type="button" className="text-link" onClick={() => go("buyers")}>See all {list.length}</button>}</div>
       {list.length ? <ul className="list">{list.slice(0, 6).map((b) => b.agent ? <BuyerRow key={b.id} b={b} t={t} now={now} open={open} /> : (
         <li key={b.id} className="give"><button type="button" onClick={() => open(b.id)}><Avatar name={b.name} /><span><b>{b.name}<em>{t.loose}</em></b><small>{reason(b, now)}</small></span></button>
-          <select aria-label={`Give ${b.name} to`} value="" onChange={(e) => { const agent = e.target.value; change((x, at) => assign(x, b.id, agent, at), `${b.name} is with ${agent} now.`); }}><option value="" disabled>Give to</option>{sellers(d).map((m) => <option key={m.name}>{m.name}</option>)}</select></li>
+          <select aria-label={`Give ${b.name} to`} value="" onChange={(e) => { const agent = e.target.value; change((x, at) => assign(x, b.id, agent, at), `${b.name} is with ${agent} now.`); }}><option value="" hidden disabled>Give to</option>{sellers(d).map((m) => <option key={m.name}>{m.name}</option>)}</select></li>
       ))}</ul> : <p className="soft gap">Nothing needs you right now.</p>}
     </section>
   );

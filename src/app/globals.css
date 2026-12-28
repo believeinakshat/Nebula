@@ -506,7 +506,7 @@ dialog.side .sheet { flex: 1; overflow-y: auto; }
   .find { width: 48px; padding: 0; border-radius: 50%; }
   .find span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .day { gap: 14px; }
-  .viewer select { width: 148px; }
+  .viewer select { width: 172px; }
   .bar { position: fixed; z-index: 4; inset: auto 8px 8px; display: flex; justify-content: space-around; padding: 6px; border-radius: 28px; background: var(--card); box-shadow: var(--clay); }
   .bar > * { flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 54px; padding: 4px 0; border: 0; border-radius: 20px; background: none; color: var(--soft); font-size: 0.75rem; font-weight: 600; text-decoration: none; }
   .bar > [aria-current] { background: var(--sunk); box-shadow: var(--dent); color: var(--link); }
