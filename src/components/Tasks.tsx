@@ -1,11 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { callList, dueIn, isOpen, type Data, type Task } from "@/lib/nebula";
+import { dueIn, isOpen, type Data, type Task } from "@/lib/nebula";
 import { change } from "@/lib/store";
 import { dayFrom } from "@/lib/words";
-import { unplanned } from "@/lib/steps";
-import { BuyerRow, many, Sheet, Title, type Page } from "./Bits";
+import { many, Sheet, Title, type Page } from "./Bits";
 import { mine } from "./Buyers";
 import { Icon } from "./Icon";
 import { Week } from "./More";
@@ -58,27 +57,24 @@ export function TaskList({ tasks, d, now, me, open }: { tasks: Task[] } & Page) 
   );
 }
 
+/** What's coming up. Today's work for an agent lives on the Today page. */
 export function Tasks(page: Page) {
-  const { d, now, me, open } = page;
+  const { d, me, now } = page;
   const [on, setOn] = useState(false);
-  const calls = callList(mine(page), now);
   const views = myViewings(d, me);
-  const bare = unplanned(mine(page), d).filter((b) => !calls.includes(b));
   const list = [...myTasks(page)].sort((a, b) => a.due - b.due);
   const live = list.filter((t) => !t.done);
-  const today = live.filter((t) => dueIn(t, now) !== "later");
-  const later = live.filter((t) => dueIn(t, now) === "later");
   const done = list.filter((t) => t.done);
-  const block = (name: string, tasks: Task[], none: string) => <section className="card"><h2>{name}</h2>{tasks.length ? <TaskList {...page} tasks={tasks} /> : <p className="soft gap">{none}</p>}</section>;
+  const soon = [...live.map((t) => t.due), ...views.map((v) => v.at)].filter((at) => at < dayFrom(now, 7)).length;
   return (
     <>
-      <Title says="Nebula adds the calls by itself. The tasks are the ones you write down." side={mine(page).some(isOpen) && <button type="button" className="btn main" onClick={() => setOn(true)}><Icon name="plus" />Add task</button>}>{many(calls.length + today.length + views.filter((v) => v.at < dayFrom(now, 1)).length, "thing")} to do today</Title>
-      <div className="halves">
-        <div className="left"><section className="card"><h2>Calls</h2>{calls.length ? <ul className="list">{calls.map((b) => <BuyerRow key={b.id} b={b} now={now} open={open} />)}</ul> : <p className="soft gap">Nobody is waiting for a call.</p>}</section>
-          {bare.length > 0 && <section className="card"><h2>No next step</h2><p className="soft small">Plan something, so nobody is forgotten.</p><ul className="list">{bare.map((b) => <BuyerRow key={b.id} b={b} now={now} open={open} />)}</ul></section>}</div>
-        <div className="left"><section className="card"><h2>Viewings</h2>{views.length ? <ViewingList {...page} list={views} /> : <p className="soft gap">Nothing booked.</p>}</section>{block("Today", today, "Nothing else today.")}{block("Later", later, "Nothing planned yet.")}{done.length > 0 && block("Done", done, "")}</div>
-      </div>
+      <Title says="Tap anything to open the buyer." side={mine(page).some(isOpen) && <button type="button" className="btn main" onClick={() => setOn(true)}><Icon name="plus" />Add task</button>}>{soon ? `${many(soon, "plan")} for the next 7 days` : "Nothing planned this week"}</Title>
       <Week {...page} />
+      <div className="halves">
+        <section className="card"><h2>Tasks</h2>{live.length ? <TaskList {...page} tasks={live} /> : <p className="soft gap">No tasks waiting.</p>}
+          {done.length > 0 && <details className="matters"><summary>Done ({done.length})</summary><TaskList {...page} tasks={done} /></details>}</section>
+        <section className="card"><h2>Viewings</h2>{views.length ? <ViewingList {...page} list={views} /> : <p className="soft gap">Nothing booked. Open a buyer to book one.</p>}</section>
+      </div>
       {on && <Sheet label="New task" onClose={() => setOn(false)}><AddTask d={d} me={me} now={now} onDone={() => setOn(false)} /></Sheet>}
     </>
   );

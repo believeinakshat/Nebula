@@ -2,12 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import { wantsOf } from "@/lib/homes";
-import { callList, daysQuiet, has, isOpen, lookOf, money, stageOf, STAGES, type Buyer, type Data, type Kind } from "@/lib/nebula";
+import { daysQuiet, has, isOpen, money, stageOf, STAGES, type Buyer, type Data, type Kind } from "@/lib/nebula";
 import { toCsv } from "@/lib/report";
 import { may } from "@/lib/saas";
-import { isLate, logged, nextOf, stepText, unplanned } from "@/lib/steps";
+import { isLate, logged, lookIn, needCall, nextOf, stepText, unplanned } from "@/lib/steps";
 import { change } from "@/lib/store";
-import { ago, upper } from "@/lib/words";
+import { ago, dayFrom, upper } from "@/lib/words";
 import { Avatar } from "./Avatar";
 import { many, Sheet, State, Tabs, Title, type Page } from "./Bits";
 import { Icon } from "./Icon";
@@ -25,13 +25,17 @@ export const sellers = (d: Data) => d.members.filter((m) => m.state === "active"
 export const record = (b: Buyer, kind: Kind, by: string, why?: string) =>
   change((d, at) => logged(d, b.id, kind, at, by, why), kind === "deal" ? `Deal done with ${b.name}!` : kind === "lost" ? `${b.name} moved to finished.` : `${SAID[kind]} with ${b.name} saved.`);
 
+/** Plans a call. Someone who didn't answer hasn't been contacted, so that isn't logged as a call. */
+export const planCall = (b: Buyer, me: Page["me"], now: number, days: number, when: string, before = "") =>
+  change((d) => ({ ...d, tasks: [...d.tasks, { id: crypto.randomUUID(), buyer: b.id, what: "Call", due: dayFrom(now, days), done: false, by: b.agent ?? me.name, call: true }] }), `${before} Call with ${b.name} planned for ${when}.`.trim());
+
 /** One tap says what happened, and the stage, targets and team page follow. */
-export function LogTiles({ b, me, after }: { b: Buyer; me: Page["me"]; after?: () => void }) {
+export function LogTiles({ b, me }: { b: Buyer; me: Page["me"] }) {
   const tiles = TILES.filter(([kind]) => kind !== "deal" || may(me, "deal"));
   return (
     <>
       <div className="tiles">
-        {tiles.map(([kind, icon, name]) => <button key={kind} type="button" className={`tile ${kind}`} onClick={() => { record(b, kind, me.name); after?.(); }}><Icon name={icon} />{name}</button>)}
+        {tiles.map(([kind, icon, name]) => <button key={kind} type="button" className={`tile ${kind}`} onClick={() => record(b, kind, me.name)}><Icon name={icon} />{name}</button>)}
       </div>
       {tiles.length < TILES.length && <p className="soft small gap">Your admin records the deals here.</p>}
     </>
@@ -39,9 +43,8 @@ export function LogTiles({ b, me, after }: { b: Buyer; me: Page["me"]; after?: (
 }
 
 const SOURCES = ["Website", "Property portal", "Referral", "Walk-in"];
-export function AddBuyer({ me, d }: Pick<Page, "me" | "d">) {
-  const [on, setOn] = useState(false);
-  if (!may(me, "add")) return null;
+/** Only the name is needed. The rest can wait until the first call. */
+export function BuyerForm({ me, d, onDone }: Pick<Page, "me" | "d"> & { onDone: () => void }) {
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -49,34 +52,38 @@ export function AddBuyer({ me, d }: Pick<Page, "me" | "d">) {
     const field = e.currentTarget.elements.namedItem("name") as HTMLInputElement;
     if (!name) { field.setCustomValidity("Please fill this in."); field.reportValidity(); return; }
     change((d, at) => ({ ...d, mine: true, buyers: [...d.buyers, { id: crypto.randomUUID(), name, ...needsIn(form), source: String(form.get("source")), agent: me.role === "agent" ? me.name : null, log: [{ at, kind: "new" }], notes: [] }] }), `${name} added.`);
-    setOn(false);
+    onDone();
   };
   const clear = (e: FormEvent<HTMLInputElement>) => e.currentTarget.setCustomValidity("");
   return (
+    <form className="form" onSubmit={save}>
+      <h2>New buyer</h2>
+      <label className="field">Name<input name="name" maxLength={24} required data-first autoComplete="off" onInput={clear} /></label>
+      <p className="soft small">Only the name is needed. Add the rest now, or after you talk.</p>
+      <NeedFields d={d} />
+      <label className="field">Came from<select name="source">{SOURCES.map((s) => <option key={s}>{s}</option>)}</select></label>
+      <div className="acts"><button type="submit" className="btn main">Add buyer</button><button type="button" className="btn" onClick={onDone}>Cancel</button></div>
+      <p className="soft small">Saved only in this browser. Please don&apos;t add phone numbers or other private details.</p>
+    </form>
+  );
+}
+export function AddBuyer({ me, d }: Pick<Page, "me" | "d">) {
+  const [on, setOn] = useState(false);
+  if (!may(me, "add")) return null;
+  return (
     <>
       <button type="button" className="btn main" onClick={() => setOn(true)}><Icon name="plus" />Add buyer</button>
-      {on && (
-        <Sheet label="New buyer" onClose={() => setOn(false)}>
-          <form className="form" onSubmit={save}>
-            <h2>New buyer</h2>
-            <label className="field">Name<input name="name" maxLength={24} required autoComplete="off" onInput={clear} /></label>
-            <NeedFields d={d} />
-            <label className="field">Came from<select name="source">{SOURCES.map((s) => <option key={s}>{s}</option>)}</select></label>
-            <p className="soft small">Saved only in this browser. Please don&apos;t add phone numbers or other private details.</p>
-            <div className="acts"><button type="submit" className="btn main">Add buyer</button><button type="button" className="btn" onClick={() => setOn(false)}>Cancel</button></div>
-          </form>
-        </Sheet>
-      )}
+      {on && <Sheet label="New buyer" onClose={() => setOn(false)}><BuyerForm me={me} d={d} onDone={() => setOn(false)} /></Sheet>}
     </>
   );
 }
 
 export function Buyers({ d, now, me, open }: Page) {
-  const [tab, setTab] = useState<"all" | "call" | "plan" | "loose" | "done">(() => (location.hash.endsWith("/plan") ? "plan" : "all"));
+  const [tab, setTab] = useState<"all" | "call" | "plan" | "loose" | "done">(() => (location.hash.split(":")[0].endsWith("/plan") ? "plan" : "all"));
   const [find, setFind] = useState("");
   const all = mine({ d, me });
   const team = may(me, "seeAll");
-  const calls = callList(all, now);
+  const calls = needCall(all, d, now);
   const live = all.filter(isOpen);
   const sets = { all: [...calls, ...live.filter((b) => !calls.includes(b))], call: calls, plan: unplanned(all, d), loose: live.filter((b) => !b.agent), done: all.filter((b) => !isOpen(b)) };
   const word = find.trim().toLowerCase();
@@ -106,7 +113,7 @@ export function Buyers({ d, now, me, open }: Page) {
                   {team && <td className="wide">{b.agent ?? "No agent"}</td>}
                   <td className="extra">{b.source}</td><td className="extra">{upper(ago(daysQuiet(b, now)))}</td>
                   <td className="next">{!isOpen(b) ? "" : next ? <span className={isLate(next, now) ? "bad" : undefined}>{stepText(next, now)}</span> : <span className="bad">None yet</span>}</td>
-                  <td><State look={lookOf(b, now)}>{has(b, "lost") ? "Not buying" : undefined}</State></td>
+                  <td><State look={lookIn(b, d, now)}>{has(b, "lost") ? "Not buying" : undefined}</State></td>
                 </tr>
               ); })}
             </tbody>

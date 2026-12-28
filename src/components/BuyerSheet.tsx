@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { FEATURES, placeOf, titleOf, toAsk, wantsOf } from "@/lib/homes";
-import { has, isOpen, lookOf, reason, stageOf, STAGES, type Buyer, type Data, type Kind } from "@/lib/nebula";
-import { assign, booked, hint, homesFor, isLate, nextOf, stepText, summary, takeHint } from "@/lib/steps";
+import { has, isOpen, stageOf, STAGES, type Buyer, type Data, type Kind } from "@/lib/nebula";
+import { assign, booked, hint, homesFor, isLate, lookIn, nextOf, stepText, summary, takeHint, whyIn } from "@/lib/steps";
 import { change } from "@/lib/store";
 import { ago, dayFrom, daysBetween, lower, price } from "@/lib/words";
 import { Avatar } from "./Avatar";
 import { Sheet, Steps, type Page } from "./Bits";
-import { LogTiles, record, sellers } from "./Buyers";
+import { LogTiles, planCall, record, sellers } from "./Buyers";
+import { Icon } from "./Icon";
 import { EditNeeds, Reasons, Wishes } from "./Homes";
 import { NoteBox } from "./Note";
 import { AddTask } from "./Tasks";
@@ -22,8 +23,6 @@ type Doing = "task" | "view" | "wait" | "wish" | "note" | "left";
 /** Everything open for one buyer. Plans take one tap, because a step nobody writes down gets forgotten. */
 function Next({ b, d, now, me, doing, setDoing }: { b: Buyer; doing?: Doing; setDoing: (x?: Doing) => void } & Pick<Page, "d" | "now" | "me">) {
   const next = nextOf(b, d);
-  const by = b.agent ?? me.name;
-  const call = (days: number, say: string) => change((x) => ({ ...x, tasks: [...x.tasks, { id: crypto.randomUUID(), buyer: b.id, what: "Call", due: dayFrom(now, days), done: false, by, call: true }] }), `Call with ${b.name} planned for ${say}.`);
   const wait = (why: string, days: number) => { change((x) => ({ ...x, buyers: x.buyers.map((y) => (y.id === b.id ? { ...y, wait: { why, until: dayFrom(now, days) } } : y)) }), `No reminders for ${b.name} for ${days} days.`); setDoing(); };
   const tasks = d.tasks.filter((t) => t.buyer === b.id && !t.done).sort((x, y) => x.due - y.due);
   const plans = [...booked(d, b.id).map((v) => ({ id: v.id, step: { what: `Viewing of ${placeOf(d.listings.find((l) => l.id === v.listing)!)}`, due: v.at, kind: "viewing" as const }, drop: (x: Data): Data => ({ ...x, viewings: x.viewings.map((y) => (y.id === v.id ? { ...y, state: "off" } : y)) }), say: "Cancel" })),
@@ -36,7 +35,7 @@ function Next({ b, d, now, me, doing, setDoing }: { b: Buyer; doing?: Doing; set
       {doing === "task" ? <AddTask d={d} me={me} now={now} buyer={b.id} onDone={() => setDoing()} />
         : doing === "view" ? <BookViewing b={b} d={d} me={me} now={now} onDone={() => setDoing()} />
         : doing === "wait" ? <div className="chips">{WAITS.map((why) => <button key={why} type="button" className="btn" onClick={() => wait(why, 7)}>{why}</button>)}<p className="soft small">Nebula stops reminding you for a week.</p><button type="button" className="text-link" onClick={() => setDoing()}>Back</button></div>
-        : <div className="chips"><button type="button" className="btn" onClick={() => call(1, "tomorrow")}>Call tomorrow</button><button type="button" className="btn" onClick={() => call(3, "three days from now")}>Call in 3 days</button><button type="button" className="btn" onClick={() => setDoing("view")}>Book a viewing</button><button type="button" className="btn" onClick={() => setDoing("wait")}>Waiting</button><button type="button" className="btn" onClick={() => setDoing("task")}>Add a task</button></div>}
+        : <div className="chips"><button type="button" className="btn" onClick={() => planCall(b, me, now, 1, "tomorrow")}>Call tomorrow</button><button type="button" className="btn" onClick={() => planCall(b, me, now, 3, "three days from now")}>Call in 3 days</button><button type="button" className="btn" onClick={() => setDoing("view")}>Book a viewing</button><button type="button" className="btn" onClick={() => setDoing("wait")}>Waiting</button><button type="button" className="btn" onClick={() => setDoing("task")}>Add a task</button></div>}
     </section>
   );
 }
@@ -50,24 +49,24 @@ export function BuyerSheet({ b, d, now, me, onClose }: { b: Buyer; onClose: () =
   const homes = open ? homesFor(b, d, now) : [];
   const ask = toAsk(b);
   const give = (agent: string | null) => change((x, at) => assign(x, b.id, agent, at), agent ? `${b.name} is with ${agent} now, plans included.` : `${b.name} has no agent now.`);
+  const [all, setAll] = useState(false);
   const read = () => change((x) => ({ ...x, buyers: x.buyers.map((y) => (y.id === b.id ? { ...y, handed: null } : y)) }), "");
   const story = [...b.log.map((e, i) => ({ at: e.at, i, name: SAID[e.kind], by: e.by, more: e.why })), ...b.notes.map((n, i) => ({ at: n.at, i: i + 0.5, name: "Note", by: n.by, more: n.text })),
     ...d.viewings.filter((v) => v.buyer === b.id && (v.said || v.state === "missed")).map((v) => ({ at: v.at, i: 99, name: titleOf(d.listings.find((l) => l.id === v.listing)!), by: v.by, more: v.said ? `${OUTCOME[v.said]}${v.why ? `, ${lower(v.why)}` : ""}` : "didn't show up" }))].sort((x, y) => y.at - x.at || y.i - x.i);
   return (
-    <Sheet label={b.name} side onClose={onClose}>
+    <Sheet label={b.name} side onClose={onClose} foot={open && doing !== "note" && (
+      <div className="log"><p><b>What happened?</b><button type="button" className="text-link" onClick={() => setDoing("note")}><Icon name="note" size={16} />Type a note instead</button></p><LogTiles b={b} me={me} /></div>
+    )}>
       <div className="who"><Avatar name={b.name} /><div><h2>{b.name}</h2><p className="soft small">{wantsOf(b)}</p></div></div>
       <div className="stage-line"><Steps stage={stageOf(b)} /><b>{has(b, "lost") ? "Finished" : STAGES[stageOf(b)]}</b></div>
-      <p className={`why ${lookOf(b, now)}`}>{reason(b, now)}.</p>
+      <p className={`why ${lookIn(b, d, now)}`}>{whyIn(b, d, now)}.</p>
       {b.handed && b.agent === me.name && (
         <section className="tint-box"><h3 className="ask">{b.handed.from ? `Handed over by ${b.handed.from}` : "New to you"}</h3><ul className="brief">{summary(b, d, now).map((x) => <li key={x}>{x}</li>)}</ul><div className="acts mid"><button type="button" className="btn" onClick={read}>Got it</button></div></section>
       )}
       {doing === "note" ? <section className="tint-box"><NoteBox d={d} me={me} now={now} buyer={b.id} onDone={() => setDoing(undefined)} /></section>
-        : open && <section className="tint-box">{due ? <HowWas key={due.id} v={due} name={b.name} d={d} me={me} /> : <><h3 className="ask">What happened?</h3><LogTiles b={b} me={me} /><div className="acts mid"><button type="button" className="text-link" onClick={() => setDoing("note")}>Type a note instead</button></div></>}</section>}
+        : due && <section className="tint-box"><HowWas key={due.id} v={due} name={b.name} d={d} me={me} /></section>}
       {learn && <section className="hint learn"><p>{b.name} said no to {learn.home}: {lower(learn.why)}. Save &quot;{FEATURES[learn.feature][0]}&quot; as {learn.feel === "avoid" ? "something to avoid" : "a must-have"}?</p><div className="acts"><button type="button" className="btn" onClick={() => change((x) => takeHint(x, b.id, learn, true), `${b.name}'s wishes saved.`)}>Yes, save it</button><button type="button" className="text-link" onClick={() => change((x) => takeHint(x, b.id, learn, false), "")}>No</button></div></section>}
       {open && <Next b={b} d={d} now={now} me={me} doing={doing} setDoing={(x) => { setHome(undefined); setDoing(x); }} />}
-      <div className="head"><h3>What they want</h3>{open && doing !== "wish" && <button type="button" className="text-link" onClick={() => setDoing("wish")}>Change</button>}</div>
-      {doing === "wish" ? <EditNeeds b={b} d={d} onDone={() => setDoing(undefined)} /> : <Wishes b={b} />}
-      {open && ask.length > 0 && doing !== "wish" && <p className="soft small">Still to ask: {ask.join(", ")}.</p>}
       {open && (
         <>
           <h3>Homes that fit</h3>
@@ -80,6 +79,9 @@ export function BuyerSheet({ b, d, now, me, onClose }: { b: Buyer; onClose: () =
           </ul>
         </>
       )}
+      <div className="head"><h3>What they want</h3>{open && doing !== "wish" && <button type="button" className="text-link" onClick={() => setDoing("wish")}>Change</button>}</div>
+      {doing === "wish" ? <EditNeeds b={b} d={d} onDone={() => setDoing(undefined)} /> : <Wishes b={b} />}
+      {open && ask.length > 0 && doing !== "wish" && <p className="soft small">Still to ask: {ask.join(", ")}.</p>}
       {open && me.role === "admin" && (
         <>
           <h3>Who looks after {b.name}?</h3>
@@ -92,8 +94,9 @@ export function BuyerSheet({ b, d, now, me, onClose }: { b: Buyer; onClose: () =
       <h3>Journey</h3>
       <p className="soft small">Came from: {lower(b.source)}. Agent: {b.agent ?? "nobody yet"}.</p>
       <ol className="journey">
-        {story.map((e) => <li key={`${e.name}${e.i}${e.at}`}><b>{e.name}{e.more && <small>{e.more}</small>}</b><span>{e.by ? `${e.by}, ` : ""}{ago(daysBetween(e.at, now))}</span></li>)}
+        {(all ? story : story.slice(0, 4)).map((e) => <li key={`${e.name}${e.i}${e.at}`}><b>{e.name}{e.more && <small>{e.more}</small>}</b><span>{e.by ? `${e.by}, ` : ""}{ago(daysBetween(e.at, now))}</span></li>)}
       </ol>
+      {!all && story.length > 4 && <button type="button" className="text-link" onClick={() => setAll(true)}>Show all {story.length}</button>}
       {open && (doing === "left"
         ? <><h3>Why did {b.name} stop?</h3><div className="chips">{LEFT.map((why) => <button key={why} type="button" className="btn" onClick={() => { record(b, "lost", me.name, why); onClose(); }}>{why}</button>)}<button type="button" className="text-link" onClick={() => setDoing(undefined)}>Back</button></div></>
         : <button type="button" className="text-link" onClick={() => setDoing("left")}>Not buying any more</button>)}

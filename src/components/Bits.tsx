@@ -5,18 +5,20 @@ import { has, money, reason, stageOf, STAGES, worth, type Buyer, type Data, type
 import type { Member } from "@/lib/saas";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
+import { Toast } from "./Toast";
 
 /** What every agency page gets. `open` shows a buyer, `go` changes page. */
 export type Page = { d: Data; now: number; me: Member; open: (id: string) => void; go: (page: string) => void };
 
 export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
-export const STATE: Record<Look, string> = { fresh: "In touch", due: "Call due", quiet: "Gone quiet", hold: "Waiting", done: "Finished" };
+export const STATE: Record<Look, string> = { fresh: "In touch", due: "Call due", quiet: "Gone quiet", hold: "Waiting", planned: "Planned", done: "Finished" };
 
 /** Full, half, empty and paused circles, so the state doesn't depend on colour. */
 export const Sign = ({ look }: { look: Look }) => (
   <svg className={`sign ${look}`} width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
     <circle cx="7" cy="7" r="5" />
     {look === "hold" && <path d="M5.3 4.8h1.1v4.4H5.3zM7.6 4.8h1.1v4.4H7.6z" />}
+    {look === "planned" && <path d="M6.4 4h1.2v2.7l1.9 1.1-.6 1L6.4 7.4z" />}
     {look === "due" && <path d="M7 2a5 5 0 0 1 0 10z" />}
   </svg>
 );
@@ -41,17 +43,19 @@ export function BuyerRow({ b, now, open }: { b: Buyer; now: number; open: (id: s
   );
 }
 
-/** A panel that slides in from the side, or a small box in the middle. Esc and a click outside both close it. */
-export function Sheet({ label, side, onClose, children }: { label: string; side?: boolean; onClose: () => void; children: ReactNode }) {
+/** A panel that slides in from the side, a small box in the middle, or a low one near the thumb. Esc and a click outside both close it. `foot` stays in view while the rest scrolls. */
+export function Sheet({ label, side, low, foot, onClose, children }: { label: string; side?: boolean; low?: boolean; foot?: ReactNode; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     if (!box.current?.open) box.current?.showModal();
+    box.current?.querySelector<HTMLElement>("[data-first]")?.focus(); // otherwise the close button gets it
     return () => before?.focus({ preventScroll: true }); // back to the button that opened it
   }, []);
   return (
-    <dialog ref={box} className={side ? "side" : undefined} aria-label={label} onClose={onClose} onClick={(e) => e.target === box.current && onClose()}>
+    <dialog ref={box} className={side ? "side" : low ? "low" : undefined} aria-label={label} onClose={onClose} onClick={(e) => e.target === box.current && onClose()}>
       <div className="sheet"><button type="button" className="round shut" onClick={onClose} aria-label="Close"><Icon name="close" size={16} /></button>{children}</div>
+      <div className={`foot${foot ? " full" : ""}`}><Toast />{foot}</div>
     </dialog>
   );
 }

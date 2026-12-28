@@ -21,7 +21,7 @@ export function Stops({ d, now }: { d: Data; now: number }) {
   const rows = stops(d.buyers, now);
   const top = Math.max(1, ...rows.map((r) => r.left + r.quiet));
   const worst = [...rows].sort((a, b) => b.left + b.quiet - a.left - a.quiet)[0];
-  const SAY: Record<string, string> = { New: "before the first call", Spoke: "between the first call and a viewing", Viewing: "between a viewing and an offer", Offer: "after an offer" };
+  const SAY: Record<string, string> = { New: "before the first call", Talking: "between the first call and a viewing", Viewing: "between a viewing and an offer", Offer: "after an offer" };
   return (
     <section className="card" aria-labelledby="stops">
       <h2 id="stops">Where buyers stop</h2>

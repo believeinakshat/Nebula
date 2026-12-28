@@ -12,7 +12,7 @@ export const PLAN_IDS = Object.keys(PLANS) as PlanId[];
 export const GRANTS = {
   add: "Add buyers",
   deal: "Record deals",
-  listings: "Change listings",
+  listings: "Add and update homes",
   seeAll: "See the whole team's buyers",
   export: "Download buyers",
 } as const;

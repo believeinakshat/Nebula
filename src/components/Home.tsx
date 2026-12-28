@@ -1,21 +1,18 @@
-"use client";
-
-import { activity, callList, dueIn, earned, inTouch, isOpen, lookOf, money, progress, reason, worth, type Data } from "@/lib/nebula";
-import { unplanned } from "@/lib/steps";
-import { dayFrom } from "@/lib/words";
+import { activity, earned, inTouch, isOpen, lookOf, money, reason, worth, type Buyer, type Data } from "@/lib/nebula";
+import { assign, needCall } from "@/lib/steps";
+import { change } from "@/lib/store";
+import { Avatar } from "./Avatar";
 import { many, BuyerRow, Funnel, Stat, Title, type Page } from "./Bits";
-import { AddBuyer, LogTiles, mine } from "./Buyers";
-import { Latest, NoHome, Offers } from "./More";
+import { AddBuyer, mine, sellers } from "./Buyers";
+import { Latest, Offers } from "./More";
 import { QuickNote } from "./Note";
 import { Planned, Sources, Stops } from "./Report";
-import { myTasks, TaskList } from "./Tasks";
-import { GOALS } from "./Team";
-import { HowWas, myViewings, ViewingList } from "./Viewings";
+import { myViewings, ViewingList } from "./Viewings";
 
 const DAYS = 21;
 const TALL = 7;
 /** One dot for each call, viewing or offer. It fills up as people log, so nobody writes a report. */
-function Activity({ d, agent, now }: { d: Data; agent: string; now: number }) {
+export function Activity({ d, agent, now }: { d: Data; agent: string; now: number }) {
   const days = activity(d.buyers, agent, now, DAYS);
   const step = Math.max(1, Math.ceil(Math.max(...days.map((x) => x.total)) / TALL)); // one dot stands for more on very busy teams
   const day = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -41,53 +38,16 @@ function Activity({ d, agent, now }: { d: Data; agent: string; now: number }) {
   );
 }
 
-function First({ title, none, list, now, open, go, to = "buyers", max = 4 }: { title: string; none: string; to?: string; max?: number; list: ReturnType<typeof callList> } & Pick<Page, "now" | "open" | "go">) {
+/** Buyers with nobody looking after them can be given to an agent right here. */
+function Needs({ list, d, now, open, go }: { list: Buyer[] } & Pick<Page, "d" | "now" | "open" | "go">) {
   return (
-    <section className="card">
-      <div className="head"><h2>{title}</h2>{list.length > max && <button type="button" className="text-link" onClick={() => go(to)}>See all {list.length}</button>}</div>
-      {list.length ? <ul className="list">{list.slice(0, max).map((b) => <BuyerRow key={b.id} b={b} now={now} open={open} />)}</ul> : <p className="soft gap">{none}</p>}
+    <section className="card tint needs">
+      <div className="head"><h2>Needs you</h2>{list.length > 6 && <button type="button" className="text-link" onClick={() => go("buyers")}>See all {list.length}</button>}</div>
+      {list.length ? <ul className="list">{list.slice(0, 6).map((b) => b.agent ? <BuyerRow key={b.id} b={b} now={now} open={open} /> : (
+        <li key={b.id} className="give"><button type="button" onClick={() => open(b.id)}><Avatar name={b.name} /><span><b>{b.name}<em>No agent</em></b><small>{reason(b, now)}</small></span></button>
+          <select aria-label={`Give ${b.name} to`} value="" onChange={(e) => { const agent = e.target.value; change((x, at) => assign(x, b.id, agent, at), `${b.name} is with ${agent} now.`); }}><option value="" disabled>Give to</option>{sellers(d).map((m) => <option key={m.name}>{m.name}</option>)}</select></li>
+      ))}</ul> : <p className="soft gap">Nothing needs you right now.</p>}
     </section>
-  );
-}
-
-export function AgentHome(page: Page) {
-  const { d, now, me, open, go } = page;
-  const own = d.buyers.filter((b) => b.agent === me.name);
-  const calls = callList(own, now);
-  const done = progress(d.buyers, me.name, now);
-  const bare = unplanned(own, d).filter((b) => !calls.includes(b));
-  const views = myViewings(d, me).filter((v) => v.at < dayFrom(now, 1));
-  const past = views.find((v) => v.at <= now);
-  const fresh = own.filter((b) => b.handed && isOpen(b));
-  const tasks = myTasks(page).filter((t) => !t.done && dueIn(t, now) !== "later").sort((a, b) => a.due - b.due);
-  return (
-    <>
-      <Title says={calls.length ? `${me.name}, start with ${calls[0].name}. ${reason(calls[0], now)}.` : own.length ? `Everyone has heard from you, ${me.name}. Nice work.` : "Add your first buyer to get going."} side={<><QuickNote d={d} me={me} now={now} /><AddBuyer me={me} d={d} /></>}>
-        {calls.length ? `${many(calls.length, "buyer needs", "buyers need")} a call` : "Nobody is waiting"}
-      </Title>
-      <div className="cols">
-        <div className="left">
-          <div className="stats">{GOALS.map(([key, name]) => { const left = d.targets[key] - done[key]; return <Stat key={key} name={name} value={done[key]} note={`Target ${d.targets[key]}`} badge={left > 0 ? `${left} to go` : "Done"} look={left > 0 ? "wait" : "good"} />; })}</div>
-          <Funnel buyers={own} />
-          <div className="soon">
-            <section className="card"><div className="head"><h2>Today</h2><button type="button" className="text-link" onClick={() => go("tasks")}>To do list</button></div>{views.length > 0 && <ViewingList {...page} list={views} />}{tasks.length ? <TaskList {...page} tasks={tasks} /> : !views.length && <p className="soft gap">Nothing else today.</p>}</section>
-          </div>
-          <Activity d={d} agent={me.name} now={now} />
-        </div>
-        <div className="right">
-          {past && <section className="card tint"><HowWas key={past.id} v={past} name={d.buyers.find((b) => b.id === past.buyer)!.name} d={d} me={me} /></section>}
-          {fresh.length > 0 && <First title="New to you" none="" list={fresh} now={now} open={open} go={go} />}
-          {calls[0] && <section className="card tint quick"><p className="soft small">Quick log</p><h2 className="ask">What happened with {calls[0].name}?</h2><LogTiles b={calls[0]} me={me} /></section>}
-          <First title="Call next" none="Nobody is waiting for a call." list={calls} now={now} open={open} go={go} />
-          <NoHome buyers={own} d={d} now={now} open={open} />
-        </div>
-        <div className="more">
-          {bare.length > 0 && <div className="soon"><First title="No next step" none="" list={bare} now={now} open={open} go={go} to="buyers/plan" /></div>}
-          <Offers buyers={own} d={d} now={now} open={open} />
-          <Latest buyers={own} now={now} open={open} />
-        </div>
-      </div>
-    </>
   );
 }
 
@@ -95,7 +55,7 @@ export function AdminHome({ d, now, me, open, go }: Page) {
   const all = mine({ d, me });
   const live = all.filter(isOpen);
   const loose = live.filter((b) => !b.agent);
-  const quiet = callList(live, now).filter((b) => lookOf(b, now) === "quiet");
+  const quiet = needCall(live, d, now).filter((b) => lookOf(b, now) === "quiet");
   const waiting = [...loose, ...quiet.filter((b) => b.agent)];
   const touch = inTouch(all, now);
   const views = myViewings(d, me);
@@ -114,11 +74,11 @@ export function AdminHome({ d, now, me, open, go }: Page) {
           <div className="halves"><Sources d={d} /><Stops d={d} now={now} /></div>
         </div>
         <div className="right">
-          <div className="tinted"><First title="Needs you" none="Nothing needs you right now." max={6} list={waiting} now={now} open={open} go={go} /></div>
+          <Needs list={waiting} d={d} now={now} open={open} go={go} />
           <Planned d={d} go={go} />
         </div>
         <div className="more">
-          <section className="card"><div className="head"><h2>Viewings booked</h2><button type="button" className="text-link" onClick={() => go("tasks")}>To do list</button></div>{views.length ? <ViewingList d={d} now={now} me={me} open={open} go={go} list={views.slice(0, 4)} /> : <p className="soft gap">Nothing booked.</p>}</section>
+          <section className="card"><div className="head"><h2>Viewings booked</h2><button type="button" className="text-link" onClick={() => go("tasks")}>Calendar</button></div>{views.length ? <ViewingList d={d} now={now} me={me} open={open} go={go} list={views.slice(0, 4)} /> : <p className="soft gap">Nothing booked.</p>}</section>
           <Offers buyers={live} d={d} now={now} open={open} />
           <Latest buyers={all} now={now} open={open} />
         </div>

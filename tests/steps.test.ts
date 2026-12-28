@@ -155,12 +155,12 @@ test("the owner sees sources by sales, and where buyers stop", () => {
   const rows = sources(d().buyers);
   assert.deepEqual(rows[0], { name: "Referral", came: 4, viewed: 3, deals: 1, worth: 2_600_000 });
   assert.equal(rows.reduce((n, r) => n + r.came, 0), d().buyers.length);
-  assert.deepEqual(stops(d().buyers, now), [{ name: "New", left: 0, quiet: 2 }, { name: "Spoke", left: 2, quiet: 2 }, { name: "Viewing", left: 1, quiet: 1 }, { name: "Offer", left: 0, quiet: 0 }]);
+  assert.deepEqual(stops(d().buyers, now), [{ name: "New", left: 0, quiet: 2 }, { name: "Talking", left: 2, quiet: 2 }, { name: "Viewing", left: 1, quiet: 1 }, { name: "Offer", left: 0, quiet: 0 }]);
 });
 
 test("the spreadsheet is safe to open", () => {
   const data = d(), csv = toCsv(data, [{ ...who(data, "Lena"), name: '=HYPERLINK("x")' }, who(data, "Rohan")], now).split("\r\n");
-  assert.match(csv[1], /^"'=HYPERLINK\(""x""\)","3-bed, Downtown","3400000","Property portal","Spoke","Sara","2026-12-30","0","None",""$/);
+  assert.match(csv[1], /^"'=HYPERLINK\(""x""\)","3-bed, Downtown","3400000","Property portal","Talking","Sara","2026-12-30","0","None",""$/);
   assert.match(csv[2], /"Send the offer letter","2026-12-30"$/);
 });
 

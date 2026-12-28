@@ -2,7 +2,7 @@
 
 # Nebula
 
-**A CRM for real estate agencies.** Agents see who to call next, agency admins run the team, and the platform team looks after the agencies that subscribe.
+**A CRM for real estate agencies.** Agents get one list for the day, agency admins run the team, and the platform team looks after the agencies that subscribe.
 
 ## Three roles
 
@@ -16,21 +16,23 @@ One admin is the owner. Only the owner can change the plan, and nobody can remov
 
 ## How it works
 
+- **One list for the day.** Calls, tasks, viewings and buyers without a plan sit in one list. The top one is ready to finish, and the next takes its place.
+- **Find anything.** Press `/` to search buyers, homes and pages.
 - **Log once.** A call, viewing or offer moves the deal, fills the agent's targets and updates the team page.
-- **Nobody is forgotten.** A call is due after 3 days without contact, and a buyer has gone quiet after 7. A new enquiry needs a call the same day. These are rules of thumb, not research.
+- **Nobody is forgotten.** A call is due after 3 days without contact, and a buyer has gone quiet after 7. A new enquiry needs a call the same day. These are rules of thumb, not research. Someone with a call or viewing already planned isn't flagged.
 - **Every buyer has a next step.** Plan a call, a task or a viewing, or say why you're waiting. Buyers without one get their own list.
 - **Viewings teach the match.** After a viewing, say how it went. If someone said no because there was no balcony, Nebula asks whether to save that as a must-have.
 - **Matches come with reasons.** Each home shows what fits, what doesn't and what nobody knows yet. There's no score.
-- **Listings get checked.** Each home shows who last checked it and when. After 7 days it asks for a new check.
+- **Homes get checked.** Each home shows who last checked it and when. After 7 days it asks for a new check.
 - **One note can fill in the rest.** Type "2-bed in Marina, up to 2.5M, call Friday", look at the changes and agree. It uses simple word rules, not AI.
 - **Nothing gets lost in a handover.** Plans move with the buyer, and the new agent gets a short summary.
-- **Access is per person.** Adding buyers, recording deals, changing listings, seeing the whole team and downloading buyers each have their own switch.
+- **Access is per person.** Adding buyers, recording deals, adding homes, seeing the whole team and downloading buyers each have their own switch.
 - **Seats follow the plan.** Invited people hold a seat. Pausing someone frees it, and their open buyers go back to "No agent".
 
 ## Limits
 
 - This is a working demo. You switch between people from a menu, so there are no logins and the access rules aren't real security.
-- The note reader only knows common words in English, and only the areas in its list or in your listings.
+- The note reader only knows common words in English, and only the areas in its list or on your homes.
 - Everything is saved in one browser. A team can't share it yet.
 - The people, agencies, homes and prices are made up. No email is sent and nobody is charged.
 

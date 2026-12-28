@@ -4,7 +4,7 @@ import { GRANTS, PLANS, type Agency, type Member, type PlanId } from "./saas.ts"
 import { ago, dayName, daysBetween, start } from "./words.ts";
 export { money } from "./words.ts";
 
-export const STAGES = ["New", "Spoke", "Viewing", "Offer", "Deal"] as const;
+export const STAGES = ["New", "Talking", "Viewing", "Offer", "Deal"] as const;
 export const DUE = 3; // days without contact before a call is due
 export const QUIET = 7; // days before a buyer has gone quiet
 const NEW_QUIET = 2; // a new enquiry nobody has called goes quiet sooner
@@ -32,7 +32,7 @@ export type Data = {
   agency: { name: string; plan: PlanId; state: Agency["state"] };
   fee: number; members: Member[]; targets: Targets; buyers: Buyer[]; tasks: Task[]; viewings: Viewing[]; listings: Listing[]; others: Agency[];
 };
-export type Look = "fresh" | "due" | "quiet" | "hold" | "done";
+export type Look = "fresh" | "due" | "quiet" | "hold" | "planned" | "done";
 
 export const has = (b: Buyer, kind: Kind) => b.log.some((e) => e.kind === kind);
 
@@ -63,7 +63,7 @@ export function reason(b: Buyer, now: number) {
   if (lookOf(b, now) === "hold") return `Waiting until ${dayName(b.wait!.until, now)}, ${b.wait!.why.toLowerCase()}`;
   if (stageOf(b) === 0) return `New enquiry ${ago(days)}, not called yet`;
   const spoke = `Last contact ${ago(days)}`;
-  return { fresh: spoke, due: `${spoke}, call due`, quiet: `${spoke}, gone quiet`, hold: spoke, done: spoke }[lookOf(b, now)];
+  return { fresh: spoke, due: `${spoke}, call due`, quiet: `${spoke}, gone quiet`, hold: spoke, done: spoke, planned: spoke }[lookOf(b, now)];
 }
 
 /** Buyers who need a call, most urgent first: quiet ones, then whoever is closest to a deal. */

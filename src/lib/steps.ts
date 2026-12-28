@@ -1,6 +1,6 @@
 // What happens next: planned steps, booked viewings, homes to show, and moving a buyer to another agent.
 import { fit, isStale, order, placeOf, titleOf, wantsOf, wished, type Feature, type Feel, type Fit, type Listing } from "./homes.ts";
-import { daysQuiet, has, isOpen, log, stageOf, type Buyer, type Data, type Kind, type Viewing } from "./nebula.ts";
+import { callList, daysQuiet, has, isOpen, log, lookOf, reason, stageOf, type Buyer, type Data, type Kind, type Look, type Viewing } from "./nebula.ts";
 import { ago, clock, dayName, lower, money, start } from "./words.ts";
 
 export type Step = { what: string; due: number; kind: "task" | "viewing" | "wait" | "first" };
@@ -18,6 +18,15 @@ export function nextOf(b: Buyer, d: Data): Step | null {
   if (b.wait) return { what: b.wait.why, due: b.wait.until, kind: "wait" };
   return stageOf(b) === 0 ? { what: "First call", due: b.log[0].at, kind: "first" } : null;
 }
+/** A call or viewing is already planned, so there's no need to nag. */
+export const planned = (b: Buyer, d: Data, now: number) => isOpen(b) && (booked(d, b.id).length > 0 || d.tasks.some((t) => t.buyer === b.id && t.call && !t.done && start(t.due) >= start(now)));
+export const needCall = (buyers: Buyer[], d: Data, now: number) => callList(buyers, now).filter((b) => !planned(b, d, now));
+/** The status people see. A buyer who would need a call is fine once something is planned. */
+export function lookIn(b: Buyer, d: Data, now: number): Look {
+  const look = lookOf(b, now);
+  return (look === "due" || look === "quiet") && planned(b, d, now) ? "planned" : look;
+}
+export const whyIn = (b: Buyer, d: Data, now: number) => (lookIn(b, d, now) === "planned" && stageOf(b) > 0 ? `Last contact ${ago(daysQuiet(b, now))}` : reason(b, now));
 export const isLate = (s: Step, now: number) => start(s.due) < start(now);
 export const unplanned = (buyers: Buyer[], d: Data) => buyers.filter((b) => isOpen(b) && !nextOf(b, d));
 export const stepText = (s: Step, now: number) => (s.kind === "wait" ? `Waiting until ${dayName(s.due, now)}` : `${s.what}, ${dayName(s.due, now)}${s.kind === "viewing" ? ` at ${clock(s.due)}` : ""}`);

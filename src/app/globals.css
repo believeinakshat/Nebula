@@ -273,8 +273,6 @@ tbody th button { display: flex; align-items: center; gap: 10px; min-height: 44p
 .cover p { margin: 8px 0 16px; color: var(--soft); }
 
 .viewer select { max-width: 190px; font-size: 0.9375rem; font-weight: 600; }
-.toast { position: fixed; z-index: 5; inset: auto 16px 16px; display: grid; justify-items: center; pointer-events: none; }
-.toast .card { display: flex; align-items: center; gap: 10px; padding: 7px 7px 7px 20px; border-radius: 30px; box-shadow: 0 12px 34px var(--drop); pointer-events: auto; font-weight: 600; }
 
 @media (max-width: 1180px) {
   .top { flex-wrap: wrap; }
@@ -298,11 +296,6 @@ tbody th button { display: flex; align-items: center; gap: 10px; min-height: 44p
   .name { gap: 0; }
   .name > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .viewer select { width: 128px; padding-inline: 10px; font-size: 0.875rem; }
-  .top .pills { display: grid; grid-template-columns: repeat(12, 1fr); }
-  .top .pills > * { grid-column: span 4; padding: 0 4px; font-size: 0.875rem; }
-  .top .pills > :nth-child(n + 4):nth-last-child(-n + 2):nth-child(-n + 5) { grid-column: span 6; }
-  .top .pills:has(> :nth-child(7)) > * { grid-column: span 3; }
-  .top .pills:has(> :nth-child(7)) > :nth-child(n + 5) { grid-column: span 4; }
   .card { padding: 14px; }
   .stats { gap: 8px; }
   .stat { grid-template-columns: 1fr; gap: 7px; padding: 12px 10px; align-content: space-between; justify-items: start; }
@@ -355,6 +348,9 @@ textarea::placeholder { color: var(--soft); opacity: 1; }
 .chips p { width: 100%; }
 .how .chips { justify-content: center; }
 .how .ask { margin-bottom: 2px; }
+
+.state.planned { color: var(--due); background: var(--sunk); }
+.why.planned { color: var(--soft); }
 .state.hold { color: var(--soft); background: var(--sunk); }
 .sign.hold { --c: var(--grey-2); }
 .why.hold { color: var(--soft); }
@@ -379,7 +375,7 @@ textarea::placeholder { color: var(--soft); opacity: 1; }
 .check small { display: block; color: var(--soft); }
 .check.old b { color: var(--quiet); }
 .matters summary { min-height: 44px; padding: 10px 0; color: var(--link); font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
-.matters label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 0.9375rem; font-weight: 600; }
+.matters .pair { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 0.9375rem; font-weight: 600; }
 .matters select { width: 156px; padding-inline: 12px; font-size: 0.875rem; }
 .changes li + li { border-top: 1px solid var(--edge); }
 .changes label { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; cursor: pointer; }
@@ -441,3 +437,97 @@ textarea::placeholder { color: var(--soft); opacity: 1; }
 }
 @media (min-width: 960px) and (max-width: 1239px) { .homes-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .homes-grid > :last-child:nth-child(3n + 2) { grid-column: span 2; } }
 @media (min-width: 1240px) { .homes-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Saved messages. Inside a panel they sit above its buttons. */
+.toast { display: grid; justify-items: center; pointer-events: none; }
+.toast .card { display: flex; align-items: center; gap: 10px; padding: 7px 7px 7px 20px; border-radius: 30px; box-shadow: 0 12px 34px var(--drop); pointer-events: auto; font-weight: 600; }
+body:has(dialog[open]) > .toast { display: none; }
+body > .toast { position: fixed; z-index: 5; inset: auto 16px 16px; }
+
+/* The menu stays on screen on long pages */
+.top { position: sticky; z-index: 4; top: 0; margin: 0 -10px; padding-inline: 10px; border-radius: 0 0 26px 26px; background: var(--window); }
+.page > *, .page .card, .now { scroll-margin-top: 90px; }
+.find { padding-inline: 15px; }
+.extras { display: contents; }
+.finder input { width: 100%; }
+
+/* Panels: the everyday buttons stay put at the bottom while the rest scrolls */
+.sheet { min-height: 0; }
+dialog.side[open] { display: flex; flex-direction: column; overflow: hidden; }
+dialog.side .sheet { flex: 1; overflow-y: auto; }
+.foot { position: sticky; z-index: 1; bottom: 0; }
+.foot .toast .card { margin: 0 12px 12px; }
+.foot.full { padding: 12px 16px 16px; border-radius: 28px 28px 0 0; background: var(--card); box-shadow: 0 -8px 22px var(--drop); }
+.foot.full .toast .card { margin: 0 0 10px; }
+.log p { display: flex; align-items: center; justify-content: space-between; }
+.log .text-link { display: inline-flex; align-items: center; gap: 6px; }
+.log .tiles { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); }
+.log .tile { flex-direction: column; justify-content: center; gap: 4px; min-height: 64px; padding: 8px 4px; font-size: 0.8125rem; text-align: center; }
+
+/* Today: one thing to do, next to the list it came from */
+.day { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; }
+.now { text-align: center; }
+.now-in { display: flex; flex: 1; flex-direction: column; align-items: stretch; justify-content: center; gap: 12px; outline: none; }
+.now h2 { margin: 0; font-size: 1.375rem; }
+.now .tile { min-height: 84px; flex-direction: column; align-items: flex-start; justify-content: space-between; }
+.now .brief { text-align: left; }
+.now .btn { min-height: 48px; }
+.now .text-link { min-height: 44px; }
+.now .form { text-align: left; }
+.now .chips { justify-content: center; }
+.stack { display: grid; gap: 10px; }
+.now .acts .btn { flex: 1; }
+.list button[aria-pressed="true"] { box-shadow: var(--dent); }
+.list small.bad { color: var(--quiet); }
+.kind.call, .kind.viewing { color: var(--due); background: var(--due-bg); }
+.kind.result, .kind.new { color: var(--good); background: var(--good-bg); }
+.kind.task, .kind.next { color: var(--soft); background: var(--sunk); }
+
+/* Give a buyer to an agent without opening anything */
+.needs { flex: 1 0 auto; }
+.needs .list { align-content: space-evenly; }
+.needs ~ .card { flex: none !important; }
+.give { display: flex; align-items: center; gap: 8px; }
+.give button { flex: 1; min-width: 0; }
+.give select { flex: none; width: 104px; padding: 6px 10px; border-color: transparent; background: var(--card); box-shadow: var(--clay-small); font-size: 0.875rem; font-weight: 600; }
+.listing.found { outline: 3px solid var(--link); outline-offset: 3px; }
+
+/* Phone menu, within reach of a thumb */
+.bar { display: none; }
+.menu { display: grid; gap: 10px; }
+.menu > * { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 18px; border: 0; border-radius: 20px; background: var(--card); box-shadow: var(--clay-small); color: var(--ink); font-weight: 600; text-decoration: none; }
+.menu > [aria-current] { background: var(--sunk); box-shadow: var(--dent); color: var(--link); }
+.menu > :active { box-shadow: var(--dent); scale: 0.98; }
+@media (max-width: 760px) { .day { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .cols .left > .day { order: 0; } }
+@media (max-width: 640px) {
+  .top { position: static; margin: 0; padding-inline: 0; }
+  .top .pills, .title .acts, .top .extras:not(.stay) { display: none; }
+  .find { width: 48px; padding: 0; border-radius: 50%; }
+  .find span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .day { gap: 14px; }
+  .viewer select { width: 148px; }
+  .bar { position: fixed; z-index: 4; inset: auto 8px 8px; display: flex; justify-content: space-around; padding: 6px; border-radius: 28px; background: var(--card); box-shadow: var(--clay); }
+  .bar > * { flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 54px; padding: 4px 0; border: 0; border-radius: 20px; background: none; color: var(--soft); font-size: 0.75rem; font-weight: 600; text-decoration: none; }
+  .bar > [aria-current] { background: var(--sunk); box-shadow: var(--dent); color: var(--link); }
+  .bar .plus { flex: none; width: 60px; border-radius: 50%; background: var(--main); color: var(--on-main); box-shadow: var(--on-dark); }
+  .bar > :active { scale: 0.96; }
+  footer { padding-bottom: 92px; }
+  body > .toast { inset: auto 8px 84px; }
+  /* Panels rise from the bottom, so their buttons start near the thumb */
+  dialog, dialog.side { width: 100%; max-width: 100%; height: fit-content; max-height: calc(100dvh - 40px); margin: auto 0 0; border-radius: 30px 30px 0 0; }
+  dialog.side { height: calc(100dvh - 40px); }
+  dialog[open], dialog.side[open] { animation-name: rise; }
+}
+@media (pointer: coarse) { .text-link, .small-pills > *, .chips .btn { min-height: 44px; } }
+.more .activity { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+.cols:has(.day) .right > .card { flex: 1 0 auto; }
+@media (min-width: 1240px) {
+  .homes-grid > :last-child:not(.listing):nth-child(4n + 1) { grid-column: span 4; }
+  .homes-grid > :last-child:not(.listing):nth-child(4n + 2) { grid-column: span 3; }
+  .homes-grid > :last-child:not(.listing):nth-child(4n + 3) { grid-column: span 2; }
+}
+.more .dots { min-height: 110px; }
+@media (min-width: 901px) { .cols:has(.day) .more > :last-child { grid-row: 1; } }
+.finder { gap: 20px; }
+@media (max-width: 640px) { .stat > b { font-size: 1.125rem; } }

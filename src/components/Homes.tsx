@@ -21,12 +21,12 @@ export function NeedFields({ d, n }: { d: Data; n?: Needs }) {
     <>
       <label className="field">Type of home<select name="home" defaultValue={n?.home ?? ""}><option value="">Not asked yet</option>{HOMES.map((h) => <option key={h}>{h}</option>)}</select></label>
       <label className="field">Area<input name="area" list="areas" maxLength={28} autoComplete="off" placeholder="Dubai Marina" defaultValue={n?.area} /></label>
-      <label className="field">Other areas that are fine<input name="also" maxLength={80} autoComplete="off" placeholder="JBR, JLT" defaultValue={n?.also.join(", ")} /></label>
       <label className="field">Budget in AED<input name="value" type="number" inputMode="numeric" min={0} max={999999999} placeholder="1500000" defaultValue={n?.value || undefined} /></label>
       <AreaList d={d} />
       <details className="matters" open={!!n}>
-        <summary>What matters to them</summary>
-        {FEATURE_IDS.map((f) => <label key={f}><span>{FEATURES[f][0]}</span><select name={f} defaultValue={n?.feel[f] ?? ""}><option value="">Not asked yet</option>{Object.entries(FEELS).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></label>)}
+        <summary>{n ? "What matters to them" : "Add what matters to them"}</summary>
+        <label className="field">Other areas that are fine<input name="also" maxLength={80} autoComplete="off" placeholder="JBR, JLT" defaultValue={n?.also.join(", ")} /></label>
+        {FEATURE_IDS.map((f) => <label className="pair" key={f}><span>{FEATURES[f][0]}</span><select name={f} defaultValue={n?.feel[f] ?? ""}><option value="">Not asked yet</option>{Object.entries(FEELS).map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></label>)}
       </details>
     </>
   );
