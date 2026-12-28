@@ -31,7 +31,7 @@
 .badge, .state { box-shadow: inset -1px -2px 3px var(--shade), inset 1px 1px 2px var(--lit); }
 
 /* Pressed-in places: things you type in, and grooves for bars */
-input:not([type="checkbox"]), .form select, .hint, .note, .facts, .column, .funnel i, .steps i, .wait-bar { border-color: transparent; box-shadow: var(--dent); }
+input:not([type="checkbox"]), textarea, .form select, .check, .report i, .hint, .note, .facts, .column, .funnel i, .steps i, .wait-bar { border-color: transparent; box-shadow: var(--dent); }
 .hint, .note, .facts { background: var(--sunk); }
 .funnel i { height: 22px; border-radius: 11px; background: var(--sunk); }
 .funnel i b { border-radius: 11px; box-shadow: inset -2px -4px 6px #00000038, inset 2px 3px 5px #ffffff73; }

@@ -47,7 +47,7 @@ export function Plan({ d, me }: Page) {
           <h2>Use your own buyers</h2>
           <p className="soft gap">Start with an empty agency, or go back to the made-up one.</p>
           <div className="acts gap">
-            <button type="button" className="btn" onClick={() => change((x) => ({ ...x, mine: true, buyers: [], tasks: [], listings: [] }), "Buyers, tasks and listings cleared.")}>Clear everything</button>
+            <button type="button" className="btn" onClick={() => change((x) => ({ ...x, mine: true, buyers: [], tasks: [], viewings: [], listings: [] }), "Buyers, plans and listings cleared.")}>Clear everything</button>
             <button type="button" className="btn" onClick={() => change((x, at) => ({ ...sample(at), who: "Layla" }), "The sample agency is back.")}>Use the sample</button>
           </div>
         </section>

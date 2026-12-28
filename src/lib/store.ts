@@ -5,7 +5,7 @@ import { read, type Data } from "./nebula";
 import { sample } from "./sample";
 
 // Everything stays in this browser. The old Nebula used other names, so its data isn't touched.
-const KEY = "nebula-3";
+const KEY = "nebula-4";
 type Shot = { data: Data; now: number; note: string; undo: Data | null; kept: boolean };
 
 let shot: Shot | null = null;

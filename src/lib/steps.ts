@@ -1,0 +1,96 @@
+// What happens next: planned steps, booked viewings, homes to show, and moving a buyer to another agent.
+import { fit, isStale, order, placeOf, titleOf, wantsOf, wished, type Feature, type Feel, type Fit, type Listing } from "./homes.ts";
+import { daysQuiet, has, isOpen, log, stageOf, type Buyer, type Data, type Kind, type Viewing } from "./nebula.ts";
+import { ago, clock, dayName, lower, money, start } from "./words.ts";
+
+export type Step = { what: string; due: number; kind: "task" | "viewing" | "wait" | "first" };
+const homeOf = (d: Data, id: string) => d.listings.find((l) => l.id === id)!;
+export const booked = (d: Data, buyer: string) => d.viewings.filter((v) => v.buyer === buyer && v.state === "booked").sort((a, b) => a.at - b.at);
+
+/** The soonest thing planned with an open buyer. Null means nobody has planned anything. */
+export function nextOf(b: Buyer, d: Data): Step | null {
+  if (!isOpen(b)) return null;
+  const plans: Step[] = [
+    ...d.tasks.filter((t) => t.buyer === b.id && !t.done).map((t): Step => ({ what: t.what, due: t.due, kind: "task" })),
+    ...booked(d, b.id).map((v): Step => ({ what: `Viewing of ${placeOf(homeOf(d, v.listing))}`, due: v.at, kind: "viewing" })),
+  ].sort((x, y) => start(x.due) - start(y.due) || x.due - y.due);
+  if (plans[0]) return plans[0];
+  if (b.wait) return { what: b.wait.why, due: b.wait.until, kind: "wait" };
+  return stageOf(b) === 0 ? { what: "First call", due: b.log[0].at, kind: "first" } : null;
+}
+export const isLate = (s: Step, now: number) => start(s.due) < start(now);
+export const unplanned = (buyers: Buyer[], d: Data) => buyers.filter((b) => isOpen(b) && !nextOf(b, d));
+export const stepText = (s: Step, now: number) => (s.kind === "wait" ? `Waiting until ${dayName(s.due, now)}` : `${s.what}, ${dayName(s.due, now)}${s.kind === "viewing" ? ` at ${clock(s.due)}` : ""}`);
+
+const swap = <T extends { id: string }>(list: T[], id: string, next: (x: T) => T) => list.map((x) => (x.id === id ? next(x) : x));
+
+/** Logs what happened and tidies the plan: a call ticks off a planned call, and a lost buyer's plans are dropped. */
+export function logged(d: Data, id: string, kind: Kind, at: number, by: string, why?: string): Data {
+  const today = (due: number) => start(due) <= start(at);
+  const seen = kind === "viewing" ? booked(d, id).find((v) => today(v.at))?.id : undefined;
+  return {
+    ...d,
+    buyers: swap(d.buyers, id, (b) => log(b, kind, at, by, why)),
+    tasks: kind === "lost" ? d.tasks.filter((t) => t.buyer !== id || t.done) : d.tasks.map((t) => (kind === "call" && t.buyer === id && t.call && !t.done && today(t.due) ? { ...t, done: true } : t)),
+    viewings: d.viewings.map((v) => (v.id === seen ? { ...v, state: "done" } : v.buyer === id && v.state === "booked" && (kind === "lost" || kind === "deal") ? { ...v, state: "off" } : v)),
+  };
+}
+
+/** Why buyers say no. Some reasons say something about what they want, so Nebula can ask about it. */
+export const NO: Record<string, [Feature, Feel] | null> = {
+  "Too expensive": null, "Too small": null, "No balcony": ["balcony", "must"], "No parking": ["parking", "must"],
+  "Busy road": ["road", "avoid"], "High service charge": ["fee", "avoid"], "Just not for them": null,
+};
+export type Outcome = "liked" | "unsure" | "no" | "missed";
+/** A viewing that happened moves the buyer along. One they missed doesn't. */
+export function seen(d: Data, id: string, how: Outcome, at: number, by: string, why?: string): Data {
+  const v = d.viewings.find((x) => x.id === id)!;
+  const viewings = swap(d.viewings, id, (x): Viewing => (how === "missed" ? { ...x, state: "missed" } : { ...x, state: "done", said: how, ...(why && { why }) }));
+  return { ...d, viewings, buyers: how === "missed" ? d.buyers : swap(d.buyers, v.buyer, (b) => log(b, "viewing", at, by)) };
+}
+/** A change to what they want, taken from why they said no. Someone has to agree to it. */
+export function hint(b: Buyer, d: Data) {
+  for (const v of d.viewings) {
+    const lesson = v.buyer === b.id && v.said === "no" && !v.asked && v.why ? NO[v.why] : null;
+    if (lesson && b.feel[lesson[0]] !== lesson[1]) return { viewing: v.id, home: titleOf(homeOf(d, v.listing)), why: v.why!, feature: lesson[0], feel: lesson[1] };
+  }
+  return null;
+}
+export const takeHint = (d: Data, id: string, h: NonNullable<ReturnType<typeof hint>>, yes: boolean): Data => ({
+  ...d, viewings: swap(d.viewings, h.viewing, (v) => ({ ...v, asked: true })), buyers: yes ? swap(d.buyers, id, (b) => ({ ...b, feel: { ...b.feel, [h.feature]: h.feel } })) : d.buyers,
+});
+
+const refused = (d: Data, buyer: string, listing: string) => d.viewings.some((v) => v.buyer === buyer && v.listing === listing && v.said === "no");
+type Match<T> = Fit & { it: T; stale: boolean };
+const rank = <T,>(list: { it: T; l: Listing; f: Fit | null }[], now: number): Match<T>[] =>
+  list.flatMap(({ it, l, f }) => (f ? [{ it, ...f, stale: isStale(l, now), n: order(f, l, now) }] : [])).sort((a, b) => b.n - a.n);
+/** Homes on offer that suit a buyer, best first. Homes they already said no to stay out. */
+export const homesFor = (b: Buyer, d: Data, now: number) => rank(d.listings.filter((l) => l.state === "Available" && !refused(d, b.id, l.id)).map((l) => ({ it: l, l, f: fit(l, b) })), now);
+/** The other way round. A buyer nobody has asked anything yet would fit every home, so they're left out. */
+export const buyersFor = (l: Listing, buyers: Buyer[], d: Data, now: number) =>
+  l.state !== "Available" ? [] : rank(buyers.filter((b) => isOpen(b) && b.home && b.area && !refused(d, b.id, l.id)).map((b) => ({ it: b, l, f: fit(l, b) })), now);
+
+/** Moves a buyer and everything still planned with them. */
+export function assign(d: Data, id: string, agent: string | null, at: number): Data {
+  const b = d.buyers.find((x) => x.id === id)!;
+  const from = b.agent ?? b.log.findLast((e) => e.by)?.by ?? null;
+  const move = <T extends { buyer: string; by: string }>(x: T, open: boolean) => (agent && x.buyer === id && open ? { ...x, by: agent } : x);
+  return {
+    ...d, buyers: swap(d.buyers, id, (x) => ({ ...x, agent, handed: agent && from !== agent ? { from, at } : null })),
+    tasks: d.tasks.map((t) => move(t, !t.done)), viewings: d.viewings.map((v) => move(v, v.state === "booked")),
+  };
+}
+/** What a new agent needs to know, taken only from what was logged. */
+export function summary(b: Buyer, d: Data, now: number) {
+  const [must, avoid] = [wished(b, "must"), wished(b, "avoid")];
+  const last = b.log.at(-1)!;
+  const viewing = d.viewings.filter((v) => v.buyer === b.id && v.said).sort((x, y) => y.at - x.at)[0];
+  const next = nextOf(b, d);
+  return [
+    `Wants: ${wantsOf(b)}${b.value ? `, up to ${money(b.value)}` : ", budget not asked yet"}.`,
+    must.length && `Must have: ${must.map(lower).join(", ")}.`, avoid.length && `Avoid: ${avoid.map(lower).join(", ")}.`,
+    has(b, "call") || has(b, "viewing") ? `Last contact ${ago(daysQuiet(b, now))}${last.by ? `, by ${last.by}` : ""}.` : "Nobody has called yet.",
+    viewing && `Saw ${titleOf(homeOf(d, viewing.listing))} and ${{ liked: "liked it", unsure: "wasn't sure", no: "said no" }[viewing.said!]}${viewing.why ? `: ${lower(viewing.why)}` : ""}.`,
+    next ? `Next: ${lower(stepText(next, now))}.` : "No next step yet.",
+  ].filter((x): x is string => !!x);
+}

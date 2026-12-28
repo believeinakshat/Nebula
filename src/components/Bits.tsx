@@ -10,12 +10,13 @@ import { Icon } from "./Icon";
 export type Page = { d: Data; now: number; me: Member; open: (id: string) => void; go: (page: string) => void };
 
 export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
-export const STATE: Record<Look, string> = { fresh: "In touch", due: "Call due", quiet: "Gone quiet", done: "Finished" };
+export const STATE: Record<Look, string> = { fresh: "In touch", due: "Call due", quiet: "Gone quiet", hold: "Waiting", done: "Finished" };
 
-/** Full, half and empty circles, so the state doesn't depend on colour. */
+/** Full, half, empty and paused circles, so the state doesn't depend on colour. */
 export const Sign = ({ look }: { look: Look }) => (
   <svg className={`sign ${look}`} width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
     <circle cx="7" cy="7" r="5" />
+    {look === "hold" && <path d="M5.3 4.8h1.1v4.4H5.3zM7.6 4.8h1.1v4.4H7.6z" />}
     {look === "due" && <path d="M7 2a5 5 0 0 1 0 10z" />}
   </svg>
 );

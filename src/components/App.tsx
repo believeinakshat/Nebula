@@ -4,7 +4,8 @@ import { useState, useSyncExternalStore } from "react";
 import type { Data } from "@/lib/nebula";
 import type { Member } from "@/lib/saas";
 import { hush, undo, useStore } from "@/lib/store";
-import { Buyers, BuyerSheet, mine } from "./Buyers";
+import { Buyers, mine } from "./Buyers";
+import { BuyerSheet } from "./BuyerSheet";
 import { Header, PAGES } from "./Header";
 import { AdminHome, AgentHome } from "./Home";
 import { Icon } from "./Icon";
@@ -37,14 +38,15 @@ export function App() {
   const { data: d, now } = store;
   const me = d.members.find((m) => m.name === d.who);
   const kind = !me ? "platform" : me.role;
-  const page = PAGES[kind].some(([id]) => id === hash) ? hash : "home";
+  const want = hash.split("/")[0]; // "buyers/plan" opens the Buyers page on that list
+  const page = PAGES[kind].some(([id]) => id === want) ? want : "home";
   const Platform = { home: PlatformHome, agencies: Agencies, plans: Plans }[page];
   const stop = !me ? null : d.agency.state !== "active" ? `${d.agency.name} is paused` : me.state === "paused" ? `${me.name} is paused` : me.state === "invited" ? `${me.name} hasn't joined yet` : null;
   return (
     <>
       <div className="window">
         <Header d={d} kind={kind} page={page} stopped={!!stop} />
-        <main className="page" key={`${d.who}/${page}`}>
+        <main className="page" key={`${d.who}/${hash}`}>
           {!d.mine && !stop && <p className="note">Everyone here is made up. Change anything you like, it stays in this browser.</p>}
           {stop ? <section className="card stop"><h1>{stop}</h1><p className="soft">{d.agency.state !== "active" ? "Nobody in the agency can work until the platform team turns it back on. Nothing was deleted." : "An agency admin can change that on the Team page."}</p></section>
             : me ? <Inside d={d} now={now} me={me} page={page} /> : Platform && <Platform d={d} now={now} go={go} />}

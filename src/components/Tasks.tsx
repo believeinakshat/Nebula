@@ -3,9 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { callList, dueIn, isOpen, type Data, type Task } from "@/lib/nebula";
 import { change } from "@/lib/store";
+import { dayFrom } from "@/lib/words";
+import { unplanned } from "@/lib/steps";
 import { BuyerRow, many, Sheet, Title, type Page } from "./Bits";
 import { mine } from "./Buyers";
 import { Icon } from "./Icon";
+import { myViewings, ViewingList } from "./Viewings";
 
 const day = (at: number) => new Date(at).toLocaleDateString("en-CA");
 /** Tasks for this person. Admins see the whole team's. */
@@ -58,6 +61,8 @@ export function Tasks(page: Page) {
   const { d, now, me, open } = page;
   const [on, setOn] = useState(false);
   const calls = callList(mine(page), now);
+  const views = myViewings(d, me);
+  const bare = unplanned(mine(page), d).filter((b) => !calls.includes(b));
   const list = [...myTasks(page)].sort((a, b) => a.due - b.due);
   const live = list.filter((t) => !t.done);
   const today = live.filter((t) => dueIn(t, now) !== "later");
@@ -66,10 +71,11 @@ export function Tasks(page: Page) {
   const block = (name: string, tasks: Task[], none: string) => <section className="card"><h2>{name}</h2>{tasks.length ? <TaskList {...page} tasks={tasks} /> : <p className="soft gap">{none}</p>}</section>;
   return (
     <>
-      <Title says="Nebula adds the calls by itself. The tasks are the ones you write down." side={mine(page).some(isOpen) && <button type="button" className="btn main" onClick={() => setOn(true)}><Icon name="plus" />Add task</button>}>{many(calls.length + today.length, "thing")} to do today</Title>
+      <Title says="Nebula adds the calls by itself. The tasks are the ones you write down." side={mine(page).some(isOpen) && <button type="button" className="btn main" onClick={() => setOn(true)}><Icon name="plus" />Add task</button>}>{many(calls.length + today.length + views.filter((v) => v.at < dayFrom(now, 1)).length, "thing")} to do today</Title>
       <div className="halves">
-        <section className="card"><h2>Calls</h2>{calls.length ? <ul className="list">{calls.map((b) => <BuyerRow key={b.id} b={b} now={now} open={open} />)}</ul> : <p className="soft gap">Nobody is waiting for a call.</p>}</section>
-        <div className="left">{block("Today", today, "Nothing else today.")}{block("Later", later, "Nothing planned yet.")}{done.length > 0 && block("Done", done, "")}</div>
+        <div className="left"><section className="card"><h2>Calls</h2>{calls.length ? <ul className="list">{calls.map((b) => <BuyerRow key={b.id} b={b} now={now} open={open} />)}</ul> : <p className="soft gap">Nobody is waiting for a call.</p>}</section>
+          {bare.length > 0 && <section className="card"><h2>No next step</h2><p className="soft small">Plan something, so nobody is forgotten.</p><ul className="list">{bare.map((b) => <BuyerRow key={b.id} b={b} now={now} open={open} />)}</ul></section>}</div>
+        <div className="left"><section className="card"><h2>Viewings</h2>{views.length ? <ViewingList {...page} list={views} /> : <p className="soft gap">Nothing booked.</p>}</section>{block("Today", today, "Nothing else today.")}{block("Later", later, "Nothing planned yet.")}{done.length > 0 && block("Done", done, "")}</div>
       </div>
       {on && <Sheet label="New task" onClose={() => setOn(false)}><AddTask d={d} me={me} now={now} onDone={() => setOn(false)} /></Sheet>}
     </>

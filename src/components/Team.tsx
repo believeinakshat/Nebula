@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { isOpen, lookOf, progress, type Data } from "@/lib/nebula";
 import { EVERYDAY, GRANTS, hasRoom, may, PLANS, seatsUsed, type Grant, type Member } from "@/lib/saas";
+import { unplanned } from "@/lib/steps";
 import { change } from "@/lib/store";
 import { Avatar } from "./Avatar";
 import { many, Sheet, Title, type Page } from "./Bits";
@@ -48,7 +49,7 @@ export function Team({ d, now, me, go }: Page) {
   const used = seatsUsed(d.members);
   const picked = d.members.find((m) => m.name === who);
   const of = (n: number, goal: number) => <span className={n >= goal ? "good" : undefined}>{n} of {goal}</span>;
-  const HEADS = ["Person", "Role", "Open", "Gone quiet", "Calls today", "Viewings, week", "Offers, week", "Deals"];
+  const HEADS = ["Person", "Role", "Open", "Gone quiet", "No next step", "Calls today", "Viewings, week", "Offers, week", "Deals"];
   const invite = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -71,12 +72,13 @@ export function Team({ d, now, me, go }: Page) {
               const own = d.buyers.filter((b) => b.agent === m.name && isOpen(b));
               const p = progress(d.buyers, m.name, now);
               const quiet = own.filter((b) => lookOf(b, now) === "quiet").length;
-              const cells = m.owner || m.state !== "active" ? null : [own.length, quiet ? <span key="q" className="bad">{quiet}</span> : 0, of(p.calls, d.targets.calls), of(p.viewings, d.targets.viewings), of(p.offers, d.targets.offers), p.deals];
+              const bare = unplanned(own, d).length;
+              const cells = m.owner || m.state !== "active" ? null : [own.length, quiet ? <span key="q" className="bad">{quiet}</span> : 0, bare ? <span key="n" className="bad">{bare}</span> : 0, of(p.calls, d.targets.calls), of(p.viewings, d.targets.viewings), of(p.offers, d.targets.offers), p.deals];
               return (
                 <tr key={m.name} onClick={() => setWho(m.name)}>
                   <th scope="row"><button type="button" onClick={(e) => { e.stopPropagation(); setWho(m.name); }}><Avatar name={m.name} />{m.name}</button></th>
                   <td data-head="Role">{role(m)}</td>
-                  {cells ? cells.map((cell, i) => <td key={i} data-head={HEADS[i + 2]}>{cell}</td>) : <td colSpan={6} className="soft rest">{m.owner ? "Runs the agency" : m.state === "invited" ? "Invited, not joined yet" : "Paused, can't sign in"}</td>}
+                  {cells ? cells.map((cell, i) => <td key={i} data-head={HEADS[i + 2]}>{cell}</td>) : <td colSpan={7} className="soft rest">{m.owner ? "Runs the agency" : m.state === "invited" ? "Invited, not joined yet" : "Paused, can't sign in"}</td>}
                 </tr>
               );
             })}

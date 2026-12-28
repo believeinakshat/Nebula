@@ -1,5 +1,7 @@
-import type { Buyer, Data, Entry, Kind, Listing, Task } from "./nebula.ts";
+import type { Feature, Feel, Home, Listing } from "./homes.ts";
+import type { Buyer, Data, Entry, Kind, Task, Viewing } from "./nebula.ts";
 import { EVERYDAY, type Agency, type Member } from "./saas.ts";
+import { dayFrom } from "./words.ts";
 
 // Made-up people. Each line is: name, what they want, budget, where they came from, agent, then what happened and how many days ago.
 const PEOPLE: [string, string, number, string, string | null, string][] = [
@@ -15,11 +17,25 @@ const PEOPLE: [string, string, number, string, string | null, string][] = [
   ["Marco", "1-bed, Dubai Creek", 1500000, "Property portal", "Omar", "new 15, call 15, call 12, call 9"],
   ["Ines", "3-bed, Palm Jumeirah", 6800000, "Referral", "Nadia", "new 19, call 18, call 15, viewing 9, call 6, call 4, offer 2, call 0"],
   ["Ravi", "2-bed, Sports City", 1100000, "Website", "Nadia", "new 9, call 9, call 7, call 5, viewing 1"],
-  ["Sofia", "Villa, The Springs", 5100000, "Referral", "Nadia", "new 13, call 12, call 9, call 6, call 3, call 1"],
+  ["Sofia", "Villa, The Springs", 5100000, "Referral", "Nadia", "new 13, call 12 Omar, call 9 Omar, call 6 Omar, call 3, call 1"],
   ["Jonas", "1-bed, Dubai Marina", 1600000, "Property portal", "Nadia", "new 30, call 28, viewing 19, call 14, offer 10, call 7, deal 3"],
   ["Aisha", "1-bed, Dubai Hills", 1300000, "Website", null, "new 3"],
   ["Ben", "2-bed, Al Furjan", 1200000, "Walk-in", null, "new 0"],
+  ["Dina", "1-bed, Business Bay", 1100000, "Website", "Omar", "new 26, call 25, call 19, lost 12"],
+  ["Karl", "2-bed, Downtown", 2700000, "Property portal", "Nadia", "new 31, call 30, viewing 24, call 18, lost 15"],
+  ["Noor", "Studio, JLT", 700000, "Website", "Omar", "new 23, call 22, lost 11"],
 ];
+/** More about some of them: other areas that are fine, what matters, and why they left or are waiting. */
+const MORE: Record<string, { also?: string[]; feel?: Partial<Record<Feature, Feel>>; why?: string; wait?: [string, number]; from?: string }> = {
+  Maya: { also: ["JBR"], feel: { parking: "must", view: "nice", fee: "avoid" } },
+  Priya: { also: ["JLT"], feel: { metro: "nice", balcony: "nice" } },
+  Lena: { feel: { school: "must", parking: "nice", road: "avoid" } },
+  Rohan: { feel: { parking: "must" } },
+  Yusuf: { feel: { metro: "must" } },
+  Ravi: { wait: ["Mortgage approval", 5] },
+  Sofia: { feel: { school: "must" }, from: "Omar" },
+  Dina: { why: "Budget changed" }, Karl: { why: "Bought elsewhere" }, Noor: { why: "Stopped answering" },
+};
 
 export function sample(now: number): Data {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
@@ -29,20 +45,29 @@ export function sample(now: number): Data {
     day.setDate(day.getDate() - days);
     return day.getTime() + (10 + order) * 36e5;
   };
-  const buyers = PEOPLE.map(([name, wants, value, source, agent, story], i): Buyer => ({
-    id: `s${i}`, name, wants, value, source, agent,
+  const buyers = PEOPLE.map(([name, wants, value, source, agent, story], i): Buyer => {
+    const [home, area] = wants.split(", ");
+    const { also = [], feel = {}, why, wait, from } = MORE[name] ?? {};
+    return {
+    id: `s${i}`, name, home: home as Home, area, also: [...also], feel: { ...feel }, value, source, agent, notes: [],
+    ...(wait && { wait: { why: wait[0], until: dayFrom(now, wait[1]) } }), ...(from && { handed: { from, at: when(4, 0) } }),
     log: story.split(", ").map((part, order): Entry => {
-      const [kind, days] = part.split(" ");
-      return { at: when(Number(days), order), kind: kind as Kind, ...(agent && kind !== "new" && { by: agent }) };
+      const [kind, days, by = agent] = part.split(" ");
+      return { at: when(Number(days), order), kind: kind as Kind, ...(by && kind !== "new" && { by }), ...(kind === "lost" && why && { why }) };
     }),
-  }));
-  const day = (n: number) => { const x = new Date(midnight); x.setDate(x.getDate() + n); return x.getTime(); };
+    };
+  });
+  const day = (n: number) => dayFrom(now, n);
   const id = (name: string) => buyers.find((b) => b.name === name)!.id;
   const tasks = TASKS.map(([buyer, what, due, by], i): Task => ({ id: `t${i}`, buyer: id(buyer), what, due: day(due), done: false, by }));
-  const listings = LISTINGS.map(([title, price, state], i): Listing => ({ id: `l${i}`, title, price, state }));
+  const listings = LISTINGS.map(([title, price, state, checked, by, has, more], i): Listing => {
+    const [home, area] = title.split(", ");
+    return { id: `l${i}`, home: home as Home, area, price, state, checked: when(checked, 0), by, has: { ...has }, ...more };
+  });
+  const viewings = VIEWINGS.map(([buyer, home, days, hour, by, more], i): Viewing => ({ id: `v${i}`, buyer: id(buyer), listing: listings[home].id, at: day(days) + hour * 36e5, by, state: "booked", ...more }));
   return {
-    v: 2, mine: false, saved: now, who: "Sara", agency: { name: "Blue Dhow Homes", plan: "growth", state: "active" }, fee: 2,
-    members: MEMBERS.map((m) => ({ ...m, can: [...m.can] })), targets: { calls: 3, viewings: 2, offers: 1 }, buyers, tasks, listings, others: OTHERS.map((a) => ({ ...a })),
+    v: 3, mine: false, saved: now, who: "Sara", agency: { name: "Blue Dhow Homes", plan: "growth", state: "active" }, fee: 2,
+    members: MEMBERS.map((m) => ({ ...m, can: [...m.can] })), targets: { calls: 3, viewings: 2, offers: 1 }, buyers, tasks, viewings, listings, others: OTHERS.map((a) => ({ ...a })),
   };
 }
 
@@ -56,17 +81,24 @@ const MEMBERS: Member[] = [
 const TASKS: [string, string, number, string][] = [
   ["Rohan", "Send the offer letter", 0, "Sara"],
   ["Maya", "Share two more flats", -1, "Sara"],
-  ["Lena", "Book a viewing for Saturday", 2, "Sara"],
   ["Yusuf", "Ask about the mortgage", 0, "Omar"],
   ["Ines", "Check the paperwork", 1, "Nadia"],
 ];
-const LISTINGS: [string, number, Listing["state"]][] = [
-  ["2-bed, Dubai Marina", 1_850_000, "Available"],
-  ["Villa, Arabian Ranches", 4_100_000, "Reserved"],
-  ["1-bed, JVC", 890_000, "Available"],
-  ["3-bed, Downtown", 3_300_000, "Available"],
-  ["2-bed, JLT", 1_350_000, "Available"],
-  ["2-bed, Dubai Hills", 2_600_000, "Sold"],
+// What and where, price, status, days since someone checked it, who checked, and what it has. Anything left out isn't known.
+const LISTINGS: [string, number, Listing["state"], number, string, Listing["has"], Partial<Listing>?][] = [
+  ["2-bed, Dubai Marina", 1_850_000, "Available", 2, "Sara", { balcony: false, parking: true, view: true, fee: false }],
+  ["Villa, Arabian Ranches", 4_100_000, "Reserved", 3, "Sara", { parking: true, school: true, road: false }],
+  ["1-bed, JVC", 890_000, "Available", 1, "Sara", { balcony: true, parking: true, metro: false, road: false }],
+  ["3-bed, Downtown", 3_300_000, "Available", 3, "Layla", { balcony: true, parking: true, school: true, road: false, fee: true }, { was: 3_450_000 }],
+  ["2-bed, JLT", 1_350_000, "Available", 12, "Layla", { metro: true, parking: true, view: false }, { asked: "Omar" }],
+  ["2-bed, JBR", 1_950_000, "Available", 4, "Sara", { balcony: true, parking: true, view: true }],
+  ["2-bed, Dubai Hills", 2_600_000, "Sold", 5, "Sara", { balcony: true, parking: true, school: true }],
+];
+// Buyer, which home above, days from now, hour, who shows it, and how it went.
+const VIEWINGS: [string, number, number, number, string, Partial<Viewing>?][] = [
+  ["Maya", 0, -8, 12, "Sara", { state: "done", said: "no", why: "No balcony" }],
+  ["Yusuf", 4, -5, 17, "Omar", { state: "done", said: "liked" }],
+  ["Priya", 2, 0, 16, "Sara"],
 ];
 /** Other made-up agencies on the platform. Only totals, because the platform team never sees a buyer. */
 const OTHERS: Agency[] = [
