@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { has, money, reason, stageOf, STAGES, worth, type Buyer, type Data, type Look } from "@/lib/nebula";
+import { has, money, reason, stageOf, worth, type Buyer, type Data, type Look } from "@/lib/crm";
 import type { Member } from "@/lib/saas";
+import type { Trade } from "@/lib/trade";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { Toast } from "./Toast";
 
-/** What every agency page gets. `open` shows a buyer, `go` changes page. */
+/** What every page inside a company gets. `open` shows a buyer, `go` changes page. */
 export type Page = { d: Data; now: number; me: Member; open: (id: string) => void; go: (page: string) => void };
 
 export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
@@ -35,10 +36,10 @@ export function Stat({ name, value, note, badge, look }: { name: string; value: 
 export function Tabs<T extends string>({ label, tabs, tab, onTab }: { label: string; tabs: [T, string, number][]; tab: T; onTab: (tab: T) => void }) {
   return <div className="pills small-pills" role="group" aria-label={label}>{tabs.map(([id, name, n]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => onTab(id)}>{name}<b>{n}</b></button>)}</div>;
 }
-export function BuyerRow({ b, now, open }: { b: Buyer; now: number; open: (id: string) => void }) {
+export function BuyerRow({ b, t, now, open }: { b: Buyer; t: Trade; now: number; open: (id: string) => void }) {
   return (
     <li><button type="button" onClick={() => open(b.id)}>
-      <Avatar name={b.name} /><span><b>{b.name}<em>{STAGES[stageOf(b)]}</em></b><small>{reason(b, now)}</small></span><Icon name="next" size={18} />
+      <Avatar name={b.name} /><span><b>{b.name}<em>{t.stages[stageOf(b)]}</em></b><small>{reason(b, now)}</small></span><Icon name="next" size={18} />
     </button></li>
   );
 }
@@ -53,7 +54,7 @@ export function Sheet({ label, side, low, foot, onClose, children }: { label: st
     return () => before?.focus({ preventScroll: true }); // back to the button that opened it
   }, []);
   return (
-    <dialog ref={box} className={side ? "side" : low ? "low" : undefined} aria-label={label} onClose={onClose} onClick={(e) => e.target === box.current && onClose()}>
+    <dialog ref={box} className={side ? "side" : low ? "low" : undefined} aria-label={label} onClose={(e) => e.target === box.current && onClose()} onClick={(e) => e.target === box.current && onClose()}>
       <div className="sheet"><button type="button" className="round shut" onClick={onClose} aria-label="Close"><Icon name="close" size={16} /></button>{children}</div>
       <div className={`foot${foot ? " full" : ""}`}><Toast />{foot}</div>
     </dialog>
@@ -61,15 +62,15 @@ export function Sheet({ label, side, low, foot, onClose, children }: { label: st
 }
 
 /** Open buyers at each stage, and what they could spend. */
-export function Funnel({ buyers }: { buyers: Buyer[] }) {
+export function Funnel({ buyers, t }: { buyers: Buyer[]; t: Trade }) {
   const open = buyers.filter((b) => !has(b, "deal") && !has(b, "lost"));
-  const rows = STAGES.slice(0, 4).map((name, i) => { const at = open.filter((b) => stageOf(b) === i); return { name, n: at.length, sum: worth(at) }; });
+  const rows = t.stages.slice(0, 4).map((name, i) => { const at = open.filter((b) => stageOf(b) === i); return { name, n: at.length, sum: worth(at) }; });
   const top = Math.max(1, ...rows.map((r) => r.sum));
   return (
     <section className="card" aria-labelledby="funnel">
       <div className="head"><h2 id="funnel">Pipeline value</h2><b>{money(worth(open))}</b></div>
       <ul className="funnel">
-        {rows.map((r) => <li key={r.name}><span>{r.name}<small>{many(r.n, "buyer")}</small></span><i><b style={{ width: `${(r.sum / top) * 100}%` }} /></i><span>{money(r.sum)}</span></li>)}
+        {rows.map((r) => <li key={r.name}><span>{r.name}<small>{many(r.n, t.buyer, t.buyers)}</small></span><i><b style={{ width: `${(r.sum / top) * 100}%` }} /></i><span>{money(r.sum)}</span></li>)}
       </ul>
     </section>
   );

@@ -1,5 +1,5 @@
 // Try real accounts without Supabase: a small stand-in for its login service, on this computer only.
-//   npm run logins            starts it together with Nebula on port 3001
+//   npm run logins            starts it together with Sila on port 3001
 //   npm run logins -- --only  just the stand-in, with nothing kept afterwards (used by checks)
 // To join the platform team, sign up and open http://127.0.0.1:54321/staff?email=you@example.test
 // AI scoring needs a Claude key in ANTHROPIC_API_KEY. The checks use a pretend Claude instead.
@@ -83,7 +83,7 @@ createServer(async (req, res) => {
   try {
     if (req.method === "OPTIONS") return reply(200, {});
     if (url.pathname === "/inbox.json") return reply(200, inbox);
-    if (url.pathname === "/inbox") return reply(200, `<!doctype html><meta charset=utf-8><title>Test inbox</title><body style="font:16px system-ui;max-width:640px;margin:40px auto"><h1>Test inbox</h1><p>Emails Nebula would send. This page only exists on your computer.</p>${inbox.map((m) => `<p><b>${safe(m.to)}</b><br><a href="${safe(m.link)}">${m.type === "signup" ? "Confirm your email" : "Choose a new password"}</a></p>`).join("") || "<p>Nothing yet.</p>"}`, "text/html");
+    if (url.pathname === "/inbox") return reply(200, `<!doctype html><meta charset=utf-8><title>Test inbox</title><body style="font:16px system-ui;max-width:640px;margin:40px auto"><h1>Test inbox</h1><p>Emails Sila would send. This page only exists on your computer.</p>${inbox.map((m) => `<p><b>${safe(m.to)}</b><br><a href="${safe(m.link)}">${m.type === "signup" ? "Confirm your email" : "Choose a new password"}</a></p>`).join("") || "<p>Nothing yet.</p>"}`, "text/html");
     if (url.pathname === "/staff") { await db.query("insert into public.staff select id from auth.users where email = $1 on conflict do nothing", [url.searchParams.get("email")]); return reply(200, { staff: url.searchParams.get("email") }); }
     let text = ""; for await (const part of req) text += part;
     if (only && url.pathname === "/claude/v1/messages") { const x = fakeClaude(JSON.parse(text)); return reply(x.status, x.body); }

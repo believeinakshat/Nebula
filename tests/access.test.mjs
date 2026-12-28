@@ -22,8 +22,8 @@ before(async () => {
   for (const x of ["staff", "layla", "sara", "omar", "rival", "stranger"]) await user(x);
   await user("fake", false);
   await db.query("insert into public.staff values ($1)", [id.staff]);
-  await run("layla", "select public.start_agency('Blue Dhow', 'Layla')");
-  await run("rival", "select public.start_agency('Rival', 'Rita')");
+  await run("layla", "select public.start_agency('Blue Dhow', 'Layla', 'homes')");
+  await run("rival", "select public.start_agency('Rival', 'Rita', 'general')");
   for (const a of (await run("staff", "select public.platform() as x"))[0].x) await run("staff", "select public.platform_set($1, 'active', 'growth')", [a.id]);
   for (const x of ["Sara", "Omar"]) {
     await run("layla", "select public.invite($1, $2, 'agent')", [x, `${x.toUpperCase()}@example.test`]);
@@ -38,7 +38,7 @@ before(async () => {
 
 test("visitors without an account get nothing", async () => {
   for (const t of ["agencies", "members", "buyers", "tasks", "viewings", "listings", "staff"]) await no(as(db, null, `select * from public.${t}`), /permission denied/);
-  for (const f of ["load()", "platform()", "save('[]')", "start_agency('a','b')"]) await no(as(db, null, `select public.${f}`), /permission denied/);
+  for (const f of ["load()", "platform()", "save('[]')", "start_agency('a','b','homes')"]) await no(as(db, null, `select public.${f}`), /permission denied/);
 });
 test("each agency sees only its own data", async () => {
   assert.deepEqual(names(await load("layla")), ["maya", "yusuf"]);
@@ -48,6 +48,23 @@ test("each agency sees only its own data", async () => {
   await no(save("rival", { t: "buyers", id: "maya", v: 1, body: buyer("maya", null) }), /Someone else/);
   const { rows } = await db.query("select id from public.agencies where name = 'Blue Dhow'");
   await no(run("rival", "insert into public.buyers (agency, id, body) values ($1, 'x', $2)", [rows[0].id, buyer("x", null)]), /row-level security|Nobody/);
+});
+test("a company keeps its type, and lists its own features", async () => {
+  const { agency } = await load("rival");
+  assert.deepEqual([agency.type, agency.features.length], ["general", 4]);
+  const set = (features) => save("rival", { t: "agency", body: { ...agency, type: "homes", features } });
+  await set(["Delivery", "Gift wrap"]);
+  assert.deepEqual([(await load("rival")).agency.type, (await load("rival")).agency.features], ["general", ["Delivery", "Gift wrap"]]);
+  for (const bad of [Array(9).fill("x"), [""], ["x".repeat(29)], [1], "x", null]) await no(set(bad), /features|null/);
+  await no(run("rival", "update public.agencies set type = 'homes'"), /permission denied/);
+  await no(run("stranger", "select public.start_agency('Odd', 'Odd', 'bank')"), /check constraint/);
+  assert.equal((await load("layla")).agency.type, "homes");
+});
+test("a meeting can go without a product, but not with one that isn't theirs", async () => {
+  const meet = (id, listing) => save("rival", { t: "viewings", id, body: { id, buyer: "secret", listing, at: 1, by: "Rita", state: "booked" } });
+  await meet("m1", "");
+  assert.equal((await load("rival")).viewings.length, 1);
+  await no(meet("m2", "l1"), /foreign key/);
 });
 test("someone signed in without an agency gets nothing", async () => {
   const x = await load("stranger");
@@ -69,7 +86,7 @@ test("the switches are enforced by the database", async () => {
   await set([]);
   await no(deal(), /record a deal/);
   await no(save("omar", { t: "buyers", id: "n", body: buyer("n", "Omar") }), /row-level security/);
-  await no(save("omar", { t: "listings", id: "l1", v: 1, body: { id: "l1", price: 1, state: "Sold" } }), /can't change homes/);
+  await no(save("omar", { t: "listings", id: "l1", v: 1, body: { id: "l1", price: 1, state: "Sold" } }), /what's on offer/);
   await save("omar", { t: "listings", id: "l1", v: 1, body: { id: "l1", price: 100, state: "Available", asked: "Omar" } });
   await set(["seeAll"]);
   assert.deepEqual(names(await load("omar")), ["maya", "yusuf"]);
@@ -99,8 +116,8 @@ test("nobody changes the owner, approves themselves or accepts for someone else"
   await no(run("stranger", "select public.join_agency($1)", [nadia.id]), /isn't there/);
   assert.deepEqual((await load("fake")).invites, []); // the email was never confirmed
   await no(run("fake", "select public.join_agency($1)", [nadia.id]), /isn't there/);
-  await no(run("fake", "select public.start_agency('F', 'F')"), /Confirm your email/);
-  await no(run("sara", "select public.start_agency('Second', 'Sara')"), /already/);
+  await no(run("fake", "select public.start_agency('F', 'F', 'homes')"), /Confirm your email/);
+  await no(run("sara", "select public.start_agency('Second', 'Sara', 'homes')"), /already/);
 });
 test("two people can't overwrite each other, and a set of changes saves whole or not at all", async () => {
   await save("sara", { t: "buyers", id: "maya", v: 1, body: { ...buyer("maya", "Sara"), area: "JBR" } });

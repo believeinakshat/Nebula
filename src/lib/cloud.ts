@@ -3,18 +3,18 @@
 // Accounts and online saving. The demo never loads any of this.
 import type { AuthError, FunctionsHttpError, SupabaseClient } from "@supabase/supabase-js";
 import { useSyncExternalStore } from "react";
-import type { Data } from "./nebula";
+import type { Data } from "./crm";
 import { bump, diff, toData, toStaff, versionsOf, type Invite, type Loaded, type ScoreRows, type Versions } from "./online";
 import type { Agency } from "./saas";
 import { current, disconnect, connect, replace } from "./store";
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-/** Without these two settings, Nebula is only the demo. */
+/** Without these two settings, Sila is only the demo. */
 export const hasLogins = !!URL_ && !!KEY;
 
 export type Session = { at: "loading" | "demo" | "out" | "reset" | "new" | "in" | "lost"; email: string; invites: Invite[]; sync: "saved" | "saving" | "offline"; note: string };
-const DEMO = "nebula-demo";
+const DEMO = "sila-demo";
 const FIRST: Session = { at: hasLogins ? "loading" : "demo", email: "", invites: [], sync: "saved", note: "" };
 let now: Session = FIRST;
 const listeners = new Set<() => void>();
@@ -29,7 +29,7 @@ export const useSession = () => useSyncExternalStore(subscribe, () => now, () =>
 
 let db: SupabaseClient;
 let user = "";
-const NET = "Can't reach Nebula's server. Check your connection and try again.";
+const NET = "Can't reach Sila's server. Check your connection and try again.";
 const offline = (e: { code?: string; message?: string; status?: number }) => !e.code && (!e.status || e.status >= 500);
 
 const wantsDemo = () => { try { return new URLSearchParams(location.search).has("card") || sessionStorage.getItem(DEMO) === "1"; } catch { return false; } };
@@ -68,7 +68,7 @@ async function fetchAll(): Promise<{ data?: Data; versions?: Versions; none?: In
   const [{ data: x, error, status }, scores] = await Promise.all([db.rpc("load"), db.rpc("scores")]);
   if (error) return { error: { ...error, ...(status === 0 && { code: "" }) } };
   const got = x as Loaded;
-  // Scoring is optional, so without it Nebula simply has no scores. A failed request keeps the ones on screen.
+  // Scoring is optional, so without it Sila simply has no scores. A failed request keeps the ones on screen.
   const rows = (scores.error ? null : scores.data) as ScoreRows;
   if (got.staff) {
     const all = await db.rpc("platform");
@@ -129,7 +129,7 @@ async function push() {
       if (mine !== user) { busy = false; return; }
       if (bad?.error) {
         if (offline({ ...bad.error, code: bad.status === 0 ? "" : bad.error.code, status: bad.status })) { busy = false; set({ sync: "offline" }); again = setTimeout(() => void push(), 5000); return; }
-        const says = ["P0001", "NB409"].includes(bad.error.code) ? bad.error.message : "You may not have access to that any more.";
+        const says = ["P0001", "SL409"].includes(bad.error.code) ? bad.error.message : "You may not have access to that any more.";
         await pull(`That wasn't saved. ${says}`);
         break;
       }
@@ -147,7 +147,7 @@ const say = (e: AuthError | null) => {
   const known: Record<string, string> = {
     invalid_credentials: "That email and password don't match.", email_not_confirmed: "Confirm your email first. Open the link we sent you, then sign in.",
     weak_password: "That password is too easy to guess. Try a longer one.", same_password: "That's your old password. Choose a new one.", over_email_send_rate_limit: "Too many emails were sent just now. Try again in an hour.",
-    over_request_rate_limit: "Too many tries. Wait a few minutes.", email_address_invalid: "That email doesn't look right.", signup_disabled: "New accounts are closed right now.", email_address_not_authorized: "Nebula can't send email to that address yet.",
+    over_request_rate_limit: "Too many tries. Wait a few minutes.", email_address_invalid: "That email doesn't look right.", signup_disabled: "New accounts are closed right now.", email_address_not_authorized: "Sila can't send email to that address yet.",
   };
   return known[e.code ?? ""] ?? (offline(e) ? NET : "That didn't work. Try again.");
 };
@@ -175,7 +175,7 @@ async function call(name: string, args: Record<string, string>) {
   const { error, status } = await db.rpc(name, args);
   return !error ? "" : offline({ ...error, code: status === 0 ? "" : error.code, status }) ? NET : error.code === "P0001" ? error.message : "That didn't work. Check what you typed and try again.";
 }
-export async function startAgency(agency: string, person: string) { const e = await call("start_agency", { agency_name: agency, person }); if (!e) await enter(); return e; }
+export async function startAgency(agency: string, person: string, business: string) { const e = await call("start_agency", { agency_name: agency, person, business }); if (!e) await enter(); return e; }
 export async function join(invite: string) { const e = await call("join_agency", { invite }); if (!e) await enter(); return e; }
 export async function invite(person: string, address: string, role: string) {
   const e = await call("invite", { person, address, as_role: role });

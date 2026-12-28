@@ -3,7 +3,9 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { forgot, join, newPassword, signIn, signOut, signUp, startAgency, tryDemo, useSession, enter } from "@/lib/cloud";
 import type { Member } from "@/lib/saas";
+import { ANY, TRADES, tradeOf } from "@/lib/trade";
 import { Avatar } from "./Avatar";
+import { About } from "./About";
 import { Sheet } from "./Bits";
 import { Extras } from "./Header";
 import { Icon } from "./Icon";
@@ -59,7 +61,7 @@ function Door() {
     </>
   );
   if (mode === "up") return (
-    <><h1>Create an account</h1><p className="soft">Start your own agency, or join one that invited you. Use the email they invited.</p>
+    <><h1>Create an account</h1><p className="soft">Set up your company, or join one that invited you. Use the email they invited.</p>
       <Ask key="up" button="Create account" busy="Creating…" run={async (f) => sent(f, "up")(await signUp(of(f, "email"), secret(f)))} after={turn("in", "I already have an account")}><Email value={email} /><Password fresh /></Ask></>
   );
   if (mode === "forgot") return (
@@ -67,25 +69,26 @@ function Door() {
       <Ask key="forgot" button="Send the link" busy="Sending…" run={async (f) => sent(f, "forgot")(await forgot(of(f, "email")))} after={turn("in", "Back to sign in")}><Email value={email} /></Ask></>
   );
   return (
-    <><h1>Sign in to Nebula</h1>{s.note && <p className="hint" role="status">{s.note}</p>}
+    <><h1>Sign in to Sila</h1>{s.note && <p className="hint" role="status">{s.note}</p>}
       <Ask key="in" button="Sign in" busy="Signing in…" run={(f) => signIn(of(f, "email"), secret(f))} after={<div className="between">{turn("up", "Create an account")}{turn("forgot", "Forgot password?")}</div>}><Email value={email} /><Password /></Ask></>
   );
 }
 
-/** Someone with an account but no agency yet. */
+/** Someone with an account but no company yet. */
 function Start() {
   const s = useSession();
   const [own, setOwn] = useState(false);
   const leave = <button type="button" className="text-link" onClick={() => signOut()}>Sign out</button>;
   if (s.invites.length && !own) return (
     <><h1>You&apos;re invited</h1>
-      {s.invites.map((x) => <Ask key={x.id} button={`Join ${x.agency}`} busy="Joining…" run={() => join(x.id)}><p><b>{x.agency}</b> invited you as {x.name}, {x.role === "admin" ? "an agency admin" : "an agent"}.</p></Ask>)}
-      <div className="between"><button type="button" className="text-link" onClick={() => setOwn(true)}>Start my own agency instead</button>{leave}</div></>
+      {s.invites.map((x) => <Ask key={x.id} button={`Join ${x.agency}`} busy="Joining…" run={() => join(x.id)}><p><b>{x.agency}</b> invited you as {x.name}, {x.role === "admin" ? "an admin" : `${x.type === "homes" ? "an" : "a"} ${tradeOf({ type: x.type, features: [] }).seller}`}.</p></Ask>)}
+      <div className="between"><button type="button" className="text-link" onClick={() => setOwn(true)}>Set up my own company instead</button>{leave}</div></>
   );
   return (
-    <><h1>Set up your agency</h1><p className="soft">You&apos;ll be the owner. You can invite your team afterwards.</p>
-      <Ask button="Create agency" busy="Creating…" run={(f) => startAgency(of(f, "agency"), of(f, "person"))} after={<div className="between">{s.invites.length ? <button type="button" className="text-link" onClick={() => setOwn(false)}>Back to my invite</button> : <button type="button" className="text-link" onClick={enter}>I was invited, check again</button>}{leave}</div>}>
-        <label className="field">Agency name<input name="agency" required maxLength={28} autoComplete="organization" /></label>
+    <><h1>Set up your company</h1><p className="soft">You&apos;ll be the owner. You can invite your team afterwards.</p>
+      <Ask button="Create company" busy="Creating…" run={(f) => startAgency(of(f, "agency"), of(f, "person"), of(f, "business"))} after={<div className="between">{s.invites.length ? <button type="button" className="text-link" onClick={() => setOwn(false)}>Back to my invite</button> : <button type="button" className="text-link" onClick={enter}>I was invited, check again</button>}{leave}</div>}>
+        <label className="field">Company name<input name="agency" required maxLength={28} autoComplete="organization" /></label>
+        <label className="field">What kind of business?<select name="business" defaultValue={ANY.id}>{TRADES.map((t) => <option key={t.id} value={t.id}>{t.id === "general" ? "Any business that sells something" : t.name}</option>)}</select><small>This sets the words and the matching. It can&apos;t be changed later.</small></label>
         <label className="field">Your first name<input name="person" required maxLength={20} autoComplete="given-name" /></label>
       </Ask>
       <p className="soft small">Signed in as {s.email}.</p></>
@@ -98,26 +101,26 @@ export function Welcome() {
   return (
     <>
       <div className="window">
-        <header className="top"><a className="logo" href={process.env.NEXT_PUBLIC_HOME} aria-label="Believe in Akshat, back to the portfolio" title="Back to the portfolio"><Logo /></a><span className="name shown"><Mark size={38} /><span>Nebula<small>CRM for estate agencies</small></span></span><span className="pills" /><span className="extras stay"><Extras /></span></header>
+        <header className="top"><a className="logo" href={process.env.NEXT_PUBLIC_HOME} aria-label="Believe in Akshat, back to the portfolio" title="Back to the portfolio"><Logo /></a><span className="name shown"><Mark size={38} /><span>Sila<small>CRM for any business</small></span></span><span className="pills" /><span className="extras stay"><Extras /></span></header>
         <main className="page door">
           <section className="card">
             {s.at === "reset" ? <><h1>Choose a new password</h1><p className="soft">For {s.email}.</p><Ask button="Save password" busy="Saving…" run={(f) => newPassword(secret(f))}><Password fresh name="New password" /></Ask></>
               : s.at === "new" ? <Start />
-              : s.at === "lost" ? <><h1>Can&apos;t open your agency</h1><p>{s.note}</p><div className="acts"><button type="button" className="btn main" onClick={enter}>Try again</button><button type="button" className="btn" onClick={() => signOut()}>Sign out</button></div></>
+              : s.at === "lost" ? <><h1>Can&apos;t open your company</h1><p>{s.note}</p><div className="acts"><button type="button" className="btn main" onClick={enter}>Try again</button><button type="button" className="btn" onClick={() => signOut()}>Sign out</button></div></>
               : <Door />}
           </section>
           <section className="card tint">
             <h2>Just looking?</h2>
-            <p>Open the demo agency. No account needed, and nothing you do there leaves your browser.</p>
+            <p>Open the demo. No account needed, and nothing you do there leaves your browser.</p>
             <ul className="plain">
-              <li><Icon name="list" />One list that runs an agent&apos;s day</li><li><Icon name="home" />Homes matched to buyers, with reasons</li>
-              <li><Icon name="people" />A clear view of the team for the owner</li><li><Icon name="calendar" />Viewings and next steps in one place</li>
+              <li><Icon name="list" />One list that runs the day</li><li><Icon name="box" />Products matched to customers, with reasons</li>
+              <li><Icon name="people" />A clear view of the team for the owner</li><li><Icon name="calendar" />Meetings and next steps in one place</li>
             </ul>
-            <button type="button" className="btn" onClick={tryDemo}>Try the demo</button>
+            <div className="acts"><button type="button" className="btn" onClick={tryDemo}>Try the demo</button><About>What is Sila?</About></div>
           </section>
         </main>
       </div>
-      <footer className="soft small"><p>With an account, your agency&apos;s data is kept online, apart from every other agency.</p></footer>
+      <footer className="soft small"><p>With an account, your company&apos;s data is kept online, apart from every other company.</p></footer>
     </>
   );
 }

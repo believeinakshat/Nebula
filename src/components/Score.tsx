@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { scoreNow, useSession } from "@/lib/cloud";
 import { AGENT_BAND, agentMark, bandOf, BUYER_BAND, buyerMark, isOld, toScore, type Score } from "@/lib/score";
-import type { Buyer } from "@/lib/nebula";
+import { tradeOf } from "@/lib/trade";
+import type { Buyer } from "@/lib/crm";
 import type { Member } from "@/lib/saas";
 import { ago, daysBetween } from "@/lib/words";
 import { many, type Page } from "./Bits";
@@ -30,12 +31,13 @@ function useScoring(what: "buyers" | "agents", id?: string) {
 export function ScoreBar({ d, now, me, what }: Pick<Page, "d" | "now" | "me"> & { what: "buyers" | "agents" }) {
   const online = useSession().at === "in";
   const { busy, error, run } = useScoring(what);
+  const t = tradeOf(d.agency);
   if (!d.scores) return null;
-  if (!online) return <p className="hint score-bar"><span>These AI scores are examples, written in advance. With an account, Claude scores your own {what}.</span></p>;
+  if (!online) return <p className="hint score-bar"><span>These AI scores are examples, written in advance. With an account, Claude scores your own {what === "buyers" ? t.buyers : t.sellers}.</span></p>;
   const n = what === "buyers" ? toScore(mine({ d, me }), d, now).length : 0;
   if (what === "buyers" && !n && !busy && !error) return null;
   return (
-    <div className="hint score-bar"><span role="status">{error ? <span className="bad">{error}</span> : busy || (what === "buyers" ? `${many(n, "buyer needs", "buyers need")} a new AI score.` : "Claude looks at the last 30 days of work, never at who someone is.")}</span>
+    <div className="hint score-bar"><span role="status">{error ? <span className="bad">{error}</span> : busy || (what === "buyers" ? `${many(n, `${t.buyer} needs`, `${t.buyers} need`)} a new AI score.` : "Claude looks at the last 30 days of work, never at who someone is.")}</span>
       <button type="button" className="btn" disabled={!!busy} onClick={run}>{busy ? "Working…" : error ? "Try again" : what === "buyers" ? "Score with AI" : "Score the team with AI"}</button></div>
   );
 }
@@ -58,7 +60,7 @@ export const BuyerScore = ({ b, d, now }: { b: Buyer } & Pick<Page, "d" | "now">
   const s = d.scores?.buyers[b.id];
   return d.scores ? <Card s={s} old={!!s && isOld(s, buyerMark(b, d), now)} id={b.id} now={now} /> : null;
 };
-/** Admins see everyone's. An agent sees their own, word for word the same. */
+/** Admins see everyone's. Everyone sees their own, word for word the same. */
 export const AgentScore = ({ m, d, now, own }: { m: Member; own?: boolean } & Pick<Page, "d" | "now">) => {
   const s = d.scores?.agents[m.name];
   return d.scores && (s || !own) ? <Card team quiet={own} s={s} old={!own && !!s && isOld(s, agentMark(m.name, d), now)} id={m.id} now={now} /> : null;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { callList, dueIn, earned, activity, health, inTouch, log, lookOf, progress, read, reason, stageOf, weekStart, type Buyer, type Kind } from "../src/lib/nebula.ts";
+import { callList, dueIn, earned, activity, health, inTouch, log, lookOf, progress, read, reason, stageOf, weekStart, type Buyer, type Kind } from "../src/lib/crm.ts";
 import { sample } from "../src/lib/sample.ts";
 import { daysBetween, money } from "../src/lib/words.ts";
 
@@ -65,8 +65,8 @@ test("in touch ignores finished buyers and never rounds up to a perfect score", 
 });
 
 test("the sample data is valid, never in the future, and shows every state", () => {
-  for (const moment of [now, new Date(2026, 11, 30, 0, 2).getTime()]) {
-    const data = sample(moment);
+  for (const type of ["general", "homes"] as const) for (const moment of [now, new Date(2026, 11, 30, 0, 2).getTime()]) {
+    const data = sample(moment, type);
     assert.ok(read(JSON.stringify(data)));
     assert.ok(data.buyers.every((b) => b.log.every((e) => e.at <= moment)));
     assert.ok(data.buyers.every((b) => b.log.every((e, i) => !i || e.at >= b.log[i - 1].at)));
@@ -75,7 +75,7 @@ test("the sample data is valid, never in the future, and shows every state", () 
 });
 
 test("broken saved data is refused", () => {
-  const good = sample(now);
+  const good = sample(now, "homes");
   assert.equal(read(null), null);
   assert.equal(read("{oops"), null);
   assert.equal(read(JSON.stringify({ ...good, who: "Nobody" })), null);

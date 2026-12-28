@@ -1,4 +1,4 @@
--- AI scores. Run this once, after setup.sql. Nebula works without it, just without scores.
+-- AI scores. Run this once, after setup.sql. Sila works without it, just without scores.
 -- Only the scoring service can write scores, so nobody can give themselves a better one.
 begin;
 
@@ -46,7 +46,7 @@ declare a uuid := app.agency(); r uuid; begin
   if a is null then raise exception 'You can''t do that right now.'; end if;
   if what = 'agents' and not app.admin() then raise exception 'Only an admin can score the team.'; end if;
   perform from public.agencies where id = a for update;
-  if (select count(*) from public.score_runs s where s.agency = a and s.at > now() - interval '1 day') >= app.score_limit() then raise exception 'Your agency has used today''s AI scoring. Try again tomorrow.'; end if;
+  if (select count(*) from public.score_runs s where s.agency = a and s.at > now() - interval '1 day') >= app.score_limit() then raise exception 'Your team has used today''s AI scoring. Try again tomorrow.'; end if;
   insert into public.score_runs (agency, by_member, what) values (a, (app.me()).id, what) returning id into r;
   return r;
 end $$;

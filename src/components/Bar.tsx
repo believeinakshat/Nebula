@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { Data } from "@/lib/nebula";
-import { isOpen } from "@/lib/nebula";
+import type { Data } from "@/lib/crm";
+import { isOpen } from "@/lib/crm";
 import { may } from "@/lib/saas";
+import { tradeOf } from "@/lib/trade";
 import { Sheet, type Page } from "./Bits";
 import { BuyerForm, mine } from "./Buyers";
 import { type PageLink, Extras } from "./Header";
@@ -20,10 +21,11 @@ export function Bar({ pages, page, d, me, now }: { pages: readonly PageLink[]; p
   const close = () => setAdd(undefined);
   const link = ([id, name, icon]: PageLink) => <a key={id} href={`#${id}`} aria-current={id === page ? "page" : undefined}><Icon name={icon} />{name}</a>;
   if (!me) return <nav className="bar" aria-label="Main menu">{pages.map(link)}</nav>;
+  const t = tradeOf(d.agency);
   const first = pages.filter(([id]) => ["home", "buyers", "tasks"].includes(id));
   const rest = pages.filter((x) => !first.includes(x));
   const some = mine({ d, me }).some(isOpen);
-  const can: [Add, string, "note" | "people" | "list" | "home", boolean][] = [["note", "Quick note", "note", some], ["task", "New task", "list", some], ["buyer", "New buyer", "people", may(me, "add")], ["home", "New home", "home", may(me, "listings")]];
+  const can: [Add, string, "note" | "people" | "list" | "home" | "box", boolean][] = [["note", "Quick note", "note", some], ["task", "New task", "list", some], ["buyer", `New ${t.buyer}`, "people", may(me, "add")], ["home", `New ${t.item}`, t.icon, may(me, "listings")]];
   return (
     <>
       <nav className="bar" aria-label="Main menu">
@@ -32,12 +34,12 @@ export function Bar({ pages, page, d, me, now }: { pages: readonly PageLink[]; p
         {first.slice(2).map(link)}
         <button type="button" onClick={() => setMore(true)} aria-current={rest.some(([id]) => id === page) ? "page" : undefined}><Icon name="more" />More</button>
       </nav>
-      {more && <Sheet label="More" low onClose={() => setMore(false)}><h2 className="sheet-title">More</h2><nav className="menu" aria-label="More pages" onClick={(e) => (e.target as HTMLElement).closest("a") && setMore(false)}>{rest.map(link)}</nav><div className="acts gap"><Extras /></div></Sheet>}
+      {more && <Sheet label="More" low onClose={() => setMore(false)}><h2 className="sheet-title">More</h2><nav className="menu" aria-label="More pages" onClick={(e) => (e.target as HTMLElement).closest("a") && setMore(false)}>{rest.map(link)}</nav><div className="acts gap"><Extras about /></div></Sheet>}
       {add === "menu" && <Sheet label="Add" low onClose={close}><h2 className="sheet-title">Add</h2><div className="menu">{can.filter((x) => x[3]).map(([id, name, icon]) => <button key={id} type="button" onClick={() => setAdd(id)}><Icon name={icon} />{name}</button>)}</div></Sheet>}
       {add === "note" && <Sheet key="note" label="Quick note" onClose={close}><h2 className="sheet-title">Quick note</h2><NoteBox d={d} me={me} now={now} onDone={close} /></Sheet>}
       {add === "task" && <Sheet key="task" label="New task" onClose={close}><AddTask d={d} me={me} now={now} onDone={close} /></Sheet>}
-      {add === "buyer" && <Sheet key="buyer" label="New buyer" onClose={close}><BuyerForm d={d} me={me} onDone={close} /></Sheet>}
-      {add === "home" && <Sheet key="home" label="New home" onClose={close}><HomeForm d={d} me={me} onDone={close} /></Sheet>}
+      {add === "buyer" && <Sheet key="buyer" label={`New ${t.buyer}`} onClose={close}><BuyerForm d={d} me={me} onDone={close} /></Sheet>}
+      {add === "home" && <Sheet key="home" label={`New ${t.item}`} onClose={close}><HomeForm d={d} me={me} onDone={close} /></Sheet>}
     </>
   );
 }

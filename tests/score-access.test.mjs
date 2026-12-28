@@ -20,8 +20,8 @@ before(async () => {
   for (const x of ["staff", "layla", "sara", "omar", "rival", "stranger"]) await user(x);
   await user("fake", false);
   await db.query("insert into public.staff values ($1)", [id.staff]);
-  await run("layla", "select public.start_agency('Blue Dhow', 'Layla')");
-  await run("rival", "select public.start_agency('Rival', 'Rita')");
+  await run("layla", "select public.start_agency('Blue Dhow', 'Layla', 'homes')");
+  await run("rival", "select public.start_agency('Rival', 'Rita', 'general')");
   for (const a of (await run("staff", "select public.platform() as x"))[0].x) await run("staff", "select public.platform_set($1, 'active', 'growth')", [a.id]);
   for (const x of ["Sara", "Omar"]) {
     await run("layla", "select public.invite($1, $2, 'agent')", [x, `${x.toUpperCase()}@example.test`]);

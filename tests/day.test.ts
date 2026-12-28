@@ -6,7 +6,7 @@ import { lookIn, needCall } from "../src/lib/steps.ts";
 import { dayFrom } from "../src/lib/words.ts";
 
 const now = new Date(2026, 11, 28, 10).getTime();
-const d = () => sample(now);
+const d = () => sample(now, "homes");
 const kinds = (x: ReturnType<typeof d>, at = now, who = "Sara") => myDay(x, who, at).map((t) => `${t.kind} ${t.b.name}`);
 
 test("the day is one list, in the order to do it", () => {

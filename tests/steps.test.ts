@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkedText, fit, isStale, type Listing, type Needs } from "../src/lib/homes.ts";
-import { callList, lookOf, read, stageOf, type Buyer, type Data } from "../src/lib/nebula.ts";
+import { checkedText, fit, isStale, type Listing, type Needs } from "../src/lib/match.ts";
+import { callList, lookOf, read, stageOf, type Buyer, type Data } from "../src/lib/crm.ts";
 import { changes, readNote, saveNote, whoIn } from "../src/lib/note.ts";
 import { latest, offers, sources, stops, toCsv, wanted, week } from "../src/lib/report.ts";
 import { sample } from "../src/lib/sample.ts";
+import { tradeOf } from "../src/lib/trade.ts";
 import { assign, booked, buyersFor, hint, homesFor, isLate, logged, nextOf, seen, stepText, summary, takeHint, unplanned } from "../src/lib/steps.ts";
 import { dayFrom } from "../src/lib/words.ts";
 
 const now = new Date(2026, 11, 30, 15).getTime(); // a Wednesday
-const d = () => sample(now);
+const d = () => sample(now, "homes");
+const H = tradeOf({ type: "homes", features: [] });
 const who = (data: Data, name: string): Buyer => data.buyers.find((b) => b.name === name)!;
 const names = (list: Buyer[]) => list.map((b) => b.name);
 const valid = (data: Data) => assert.ok(read(JSON.stringify(data)), "saved data stays valid");
@@ -73,20 +75,20 @@ const need = (more: Partial<Needs> = {}): Needs => ({ home: "2-bed", area: "JLT"
 const home = (more: Partial<Listing> = {}): Listing => ({ id: "l", home: "2-bed", area: "JLT", price: 1_000_000, state: "Available", has: {}, checked: now, by: "Sara", ...more });
 
 test("a home must meet every must-have, and says what's missing or unknown", () => {
-  assert.deepEqual(fit(home(), need()), { yes: ["2-bed", "JLT", "In budget"], no: [], ask: [] });
-  assert.deepEqual(fit(home({ price: 1_050_000 }), need())!.no, ["AED 50K over budget"]);
-  assert.equal(fit(home({ price: 1_100_000 }), need()), null);
-  assert.equal(fit(home({ area: "JVC" }), need()), null);
-  assert.ok(fit(home({ area: "JVC" }), need({ also: ["jvc "] })));
-  assert.match(fit(home({ home: "3-bed" }), need())!.yes[0], /bigger/);
-  assert.equal(fit(home({ home: "1-bed" }), need()), null);
-  assert.equal(fit(home({ home: "Villa" }), need()), null);
-  assert.equal(fit(home({ has: { balcony: false } }), need({ feel: { balcony: "must" } })), null);
-  assert.deepEqual(fit(home({ has: { balcony: false } }), need({ feel: { balcony: "nice" } }))!.no, ["No balcony"]);
-  assert.deepEqual(fit(home(), need({ feel: { balcony: "must" } }))!.ask, ["Balcony"]);
-  assert.equal(fit(home({ has: { fee: true } }), need({ feel: { fee: "avoid" } })), null);
-  assert.ok(fit(home({ has: { fee: false } }), need({ feel: { fee: "avoid" } }))!.yes.includes("Low service charge"));
-  assert.deepEqual(fit(home(), need({ home: "", area: "", value: 0 })), { yes: [], no: [], ask: ["Type of home", "Area", "Budget"] });
+  assert.deepEqual(fit(home(), need(), H), { yes: ["2-bed", "JLT", "In budget"], no: [], ask: [] });
+  assert.deepEqual(fit(home({ price: 1_050_000 }), need(), H)!.no, ["AED 50K over budget"]);
+  assert.equal(fit(home({ price: 1_100_000 }), need(), H), null);
+  assert.equal(fit(home({ area: "JVC" }), need(), H), null);
+  assert.ok(fit(home({ area: "JVC" }), need({ also: ["jvc "] }), H));
+  assert.match(fit(home({ home: "3-bed" }), need(), H)!.yes[0], /bigger/);
+  assert.equal(fit(home({ home: "1-bed" }), need(), H), null);
+  assert.equal(fit(home({ home: "Villa" }), need(), H), null);
+  assert.equal(fit(home({ has: { balcony: false } }), need({ feel: { balcony: "must" } }), H), null);
+  assert.deepEqual(fit(home({ has: { balcony: false } }), need({ feel: { balcony: "nice" } }), H)!.no, ["No balcony"]);
+  assert.deepEqual(fit(home(), need({ feel: { balcony: "must" } }), H)!.ask, ["Balcony"]);
+  assert.equal(fit(home({ has: { fee: true } }), need({ feel: { fee: "avoid" } }), H), null);
+  assert.ok(fit(home({ has: { fee: false } }), need({ feel: { fee: "avoid" } }), H)!.yes.includes("Low service charge"));
+  assert.deepEqual(fit(home(), need({ home: "", area: "", value: 0 }), H), { yes: [], no: [], ask: ["Type of home", "Area", "Budget"] });
 });
 
 test("matches work both ways, and old listings sink", () => {
@@ -120,34 +122,34 @@ test("a new agent gets the plans and a true summary", () => {
 });
 
 test("a typed note is read with plain rules", () => {
-  const f = readNote("Spoke to Maya. 2-bed in Marina or JBR, up to 2.5M, needs parking, avoid high service charge, call Friday", now);
+  const f = readNote("Spoke to Maya. 2-bed in Marina or JBR, up to 2.5M, needs parking, avoid high service charge, call Friday", now, H);
   assert.deepEqual([f.home, f.area, f.also, f.value, f.feel, f.called], ["2-bed", "Dubai Marina", ["JBR"], 2_500_000, { parking: "must", fee: "avoid" }, true]);
   assert.deepEqual(f.step, { what: "Call", due: dayFrom(now, 2), call: true });
 });
 
 test("a note never guesses", () => {
-  assert.deepEqual(readNote("They want to move within 2 months, 3 children", now), { feel: {}, called: false });
-  assert.equal(readNote("not Damac Hills, maybe Dubai Hills", now).area, "Dubai Hills");
-  assert.deepEqual(readNote("doesn't need parking, no balcony", now).feel, {});
-  assert.equal(readNote("Called but no answer", now).called, false);
-  assert.equal(readNote("9-bed palace", now).home, undefined);
-  assert.equal(readNote("budget AED 1,850,000", now).value, 1_850_000);
-  assert.equal(readNote("two bedroom, 900k", now).home, "2-bed");
-  assert.equal(readNote("call on Wednesday", now).step!.due, dayFrom(now, 7)); // today is Wednesday
-  assert.equal(readNote("send the floor plan in 3 days", now).step!.what, "Send the floor plan");
-  assert.equal(readNote("in Burj Area, 2-bed", now, ["Burj Area"]).area, "Burj Area");
+  assert.deepEqual(readNote("They want to move within 2 months, 3 children", now, H), { feel: {}, called: false });
+  assert.equal(readNote("not Damac Hills, maybe Dubai Hills", now, H).area, "Dubai Hills");
+  assert.deepEqual(readNote("doesn't need parking, no balcony", now, H).feel, {});
+  assert.equal(readNote("Called but no answer", now, H).called, false);
+  assert.equal(readNote("9-bed palace", now, H).home, undefined);
+  assert.equal(readNote("budget AED 1,850,000", now, H).value, 1_850_000);
+  assert.equal(readNote("two bedroom, 900k", now, H).home, "2-bed");
+  assert.equal(readNote("call on Wednesday", now, H).step!.due, dayFrom(now, 7)); // today is Wednesday
+  assert.equal(readNote("send the floor plan in 3 days", now, H).step!.what, "Send the floor plan");
+  assert.equal(readNote("in Burj Area, 2-bed", now, H, ["Burj Area"]).area, "Burj Area");
   assert.equal(whoIn("Maya and Tom", d().buyers), null);
   assert.equal(whoIn("Tomorrow is fine", d().buyers), null);
   assert.equal(whoIn("call maya", d().buyers)!.name, "Maya");
 });
 
 test("a note saves only what was agreed to", () => {
-  const data = d(), maya = who(data, "Maya"), text = "Called Maya, 3-bed, 2.2M, call tomorrow", f = readNote(text, now);
-  assert.deepEqual(changes(maya, f, now).map((c) => c.key), ["called", "home", "value", "step"]);
+  const data = d(), maya = who(data, "Maya"), text = "Called Maya, 3-bed, 2.2M, call tomorrow", f = readNote(text, now, H);
+  assert.deepEqual(changes(maya, f, now, H).map((c) => c.key), ["called", "home", "value", "step"]);
   const next = saveNote(data, maya.id, f, ["value", "step"], text, now, "Layla"), after = who(next, "Maya");
   assert.deepEqual([after.home, after.value, after.log.length, after.notes[0].text], ["2-bed", 2_200_000, maya.log.length, text]);
   assert.equal(next.tasks.at(-1)!.by, "Sara"); // the buyer's own agent
-  assert.equal(changes(after, readNote("2-bed, 2.2M", now), now).length, 0);
+  assert.equal(changes(after, readNote("2-bed, 2.2M", now, H), now, H).length, 0);
   valid(next);
 });
 
@@ -155,7 +157,7 @@ test("the owner sees sources by sales, and where buyers stop", () => {
   const rows = sources(d().buyers);
   assert.deepEqual(rows[0], { name: "Referral", came: 4, viewed: 3, deals: 1, worth: 2_600_000 });
   assert.equal(rows.reduce((n, r) => n + r.came, 0), d().buyers.length);
-  assert.deepEqual(stops(d().buyers, now), [{ name: "New", left: 0, quiet: 2 }, { name: "Talking", left: 2, quiet: 2 }, { name: "Viewing", left: 1, quiet: 1 }, { name: "Offer", left: 0, quiet: 0 }]);
+  assert.deepEqual(stops(d().buyers, now, H), [{ name: "New", left: 0, quiet: 2 }, { name: "Talking", left: 2, quiet: 2 }, { name: "Viewing", left: 1, quiet: 1 }, { name: "Offer", left: 0, quiet: 0 }]);
 });
 
 test("the spreadsheet is safe to open", () => {
@@ -165,12 +167,12 @@ test("the spreadsheet is safe to open", () => {
 });
 
 test("the extra cards count real things", () => {
-  const data = sample(now);
-  const news = latest(data.buyers, 6);
+  const data = sample(now, "homes");
+  const news = latest(data.buyers, 6, H);
   assert.equal(news.length, 6);
   assert.ok(news.every((x, i) => i === 0 || news[i - 1].at >= x.at));
   const open = data.buyers.filter((b) => !b.log.some((e) => e.kind === "deal" || e.kind === "lost"));
-  const w = wanted(data.buyers);
+  const w = wanted(data.buyers, H);
   for (const { name, n } of w.areas) assert.equal(n, open.filter((b) => b.area === name || b.also.includes(name)).length);
   for (const { name, n } of w.homes) assert.equal(n, open.filter((b) => b.home === name).length);
   const o = offers(data.buyers, data, now);
@@ -180,7 +182,7 @@ test("the extra cards count real things", () => {
 });
 
 test("the week holds every open plan once, with late ones under today", () => {
-  const data = sample(now);
+  const data = sample(now, "homes");
   const days = week(data, "Sara", now);
   assert.equal(days.length, 7);
   assert.deepEqual(days[0].plans.map((p) => p.text), ["Share two more flats", "Send the offer letter", "Viewing at 16:00"]);

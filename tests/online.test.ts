@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { logged } from "../src/lib/steps.ts";
 import { bump, diff, toData, versionsOf, type Loaded } from "../src/lib/online.ts";
-import { read } from "../src/lib/nebula.ts";
+import { read } from "../src/lib/crm.ts";
 import { sample } from "../src/lib/sample.ts";
 
 const now = new Date(2026, 11, 28, 10).getTime();
 const row = (body: { id: string }) => ({ v: 1, body });
 const loaded = (): Loaded => {
-  const d = sample(now);
+  const d = sample(now, "homes");
   const members = d.members.map((m) => ({ ...m, id: `m-${m.name}` }));
   return { staff: false, me: members[0], agency: { ...d.agency, fee: d.fee, targets: d.targets }, emails: { "m-Sara": "s@example.test" }, invites: [], members, buyers: d.buyers.map(row), tasks: d.tasks.map(row), viewings: d.viewings.map(row), listings: d.listings.map(row) };
 };
-test("data from the database becomes valid Nebula data", () => {
+test("data from the database becomes valid Sila data", () => {
   const d = toData(loaded(), now);
   assert.ok(read(JSON.stringify(d)));
   assert.equal(d.who, "Layla");

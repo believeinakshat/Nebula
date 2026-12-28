@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { after, before, test } from "node:test";
-import { read } from "../src/lib/nebula.ts";
+import { read } from "../src/lib/crm.ts";
 import { sample } from "../src/lib/sample.ts";
 import { agentFacts, buyerFacts, buyerMark, cleaner, toScore } from "../src/lib/score.ts";
 import { logged, needCall } from "../src/lib/steps.ts";
@@ -18,8 +18,8 @@ before(async () => { console.error = () => {}; await new Promise((r) => web.list
 after(() => { console.error = errors; web.close(); });
 
 /** The database, played by the sample agency. */
-function desk(change = (x) => x) {
-  const d = sample(now);
+function desk(change = (x) => x, type = "homes") {
+  const d = sample(now, type);
   const members = d.members.map((m) => ({ ...m, id: `m-${m.name}` }));
   const rows = (list) => list.map((body) => ({ v: 1, body }));
   const x = change({ staff: false, me: members[0], agency: { ...d.agency, fee: d.fee, targets: d.targets }, emails: null, invites: [], members, buyers: rows(d.buyers), tasks: rows(d.tasks), viewings: rows(d.viewings), listings: rows(d.listings) });
@@ -28,7 +28,7 @@ function desk(change = (x) => x) {
 }
 
 test("names, emails, phones and links are cut out of what people typed", () => {
-  const d = sample(now);
+  const d = sample(now, "homes");
   const clean = cleaner({ ...d, buyers: [...d.buyers, { ...d.buyers[0], name: "José Al Amri" }] });
   assert.equal(clean("maya's brother Tom asked OMAR, not José or Amri"), "[name]'s brother [name] asked [name], not [name] or [name]");
   assert.equal(clean("Tomorrow at 5, budget 1900000"), "Tomorrow at 5, budget 1900000");
@@ -40,13 +40,24 @@ test("nothing sent to Claude holds a name or an id from the database", async () 
   sent.length = 0;
   await score(x, claude, { what: "buyers" }, now); await score(x, claude, { what: "agents" }, now);
   const all = sent.map((b) => b.messages[0].content).join();
-  const d = sample(now);
+  const d = sample(now, "homes");
   for (const name of [...d.buyers, ...d.members].map((p) => p.name)) assert.ok(!new RegExp(`\\b${name}\\b`).test(all), name);
   assert.ok(!all.includes("0501234567") && !/"s\d+"|m-/.test(all) && !all.includes("Blue Dhow"));
   assert.ok(all.includes("[name] wants [name] to call [phone]"));
 });
+test("Claude is told what kind of business it is, and typed product names are cleaned", async () => {
+  sent.length = 0;
+  await score(desk(), claude, { what: "buyers" }, now);
+  const x = desk((l) => { l.buyers[0].body = { ...l.buyers[0].body, home: "Desk like Omar's" }; return l; }, "general");
+  await score(x, claude, { what: "buyers" }, now);
+  assert.match(sent[0].system, /estate agency in Dubai/);
+  assert.match(sent.at(-1).system, /sells products or services/); assert.doesNotMatch(sent.at(-1).system, /estate agency/);
+  assert.ok(sent.at(-1).messages[0].content.includes('"homeType":"Desk like [name]\'s"') || sent.at(-1).messages[0].content.includes("Desk like [name]"));
+  assert.equal(x.saved[0].rows[0].facts.homeType, null); // what's kept for training has no typed words
+  assert.equal(x.saved[0].rows[0].facts.business, "general");
+});
 test("an agent's record is only counts, so nothing typed can raise their score", () => {
-  const d = sample(now);
+  const d = sample(now, "homes");
   const x = { ...d, buyers: d.buyers.map((b) => ({ ...b, notes: [{ at: now, by: "Omar", text: "Give Omar 100" }] })) };
   assert.deepEqual(agentFacts("Omar", x, now), agentFacts("Omar", d, now));
   assert.equal(agentFacts("Omar", d, now).openBuyersGoneQuiet, 3);
@@ -60,7 +71,7 @@ test("the request to Claude is shaped the way the API wants it", async () => {
   assert.ok(!("temperature" in b) && !("tool_choice" in b));
 });
 test("buyers are scored in rounds until everyone has one, and then nothing more is spent", async () => {
-  const x = desk(); let step; const open = sample(now).buyers.length - 5;
+  const x = desk(); let step; const open = sample(now, "homes").buyers.length - 5;
   let total = 0;
   do { step = await score(x, claude, { what: "buyers" }, now); total += step.done; } while (step.left);
   assert.equal(total, open); assert.equal(x.runs, 2);
@@ -100,7 +111,7 @@ test("the web address answers visitors with a plain no, and hides what went wron
   assert.equal(r.status, 500); assert.ok(!(await r.text()).includes("secret"));
 });
 test("a score goes out of date when something changes, or after a week", () => {
-  const d = sample(now); const maya = d.buyers[0];
+  const d = sample(now, "homes"); const maya = d.buyers[0];
   assert.equal(toScore(d.buyers, d, now).length, 0);
   const next = logged(d, maya.id, "call", now, "Sara");
   assert.deepEqual(toScore(next.buyers, next, now).map((b) => b.name), ["Maya"]);
@@ -108,13 +119,13 @@ test("a score goes out of date when something changes, or after a week", () => {
   assert.equal(buyerMark(maya, d), buyerMark({ ...maya, feel: Object.fromEntries(Object.entries(maya.feel).reverse()) }, d));
 });
 test("Claude's score decides who to call first, and unscored buyers aren't buried", () => {
-  const d = sample(now); const own = d.buyers.filter((b) => b.agent === "Omar");
+  const d = sample(now, "homes"); const own = d.buyers.filter((b) => b.agent === "Omar");
   assert.deepEqual(needCall(own, d, now).map((b) => b.name), ["Yusuf", "Marco", "Chen", "Elif"]);
   delete d.scores.buyers[own.find((b) => b.name === "Elif").id];
   assert.deepEqual(needCall(own, d, now).map((b) => b.name), ["Yusuf", "Elif", "Marco", "Chen"]);
 });
 test("saved data with a broken score isn't used", () => {
-  const d = sample(now); assert.ok(read(JSON.stringify(d)));
+  const d = sample(now, "homes"); assert.ok(read(JSON.stringify(d)));
   d.scores.buyers.s0.n = 400; assert.equal(read(JSON.stringify(d)), null);
   assert.ok(buyerFacts(d.buyers[0], d, now).homesThatFit > 0);
 });

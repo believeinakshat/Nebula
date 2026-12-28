@@ -1,12 +1,12 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { read, type Data } from "./nebula";
+import { read, type Data } from "./crm";
 import { sample } from "./sample";
 
 // The demo stays in this browser. With an account, cloud.ts does the saving instead.
-// The old Nebula used other names, so its data isn't touched.
-const KEY = "nebula-4";
+// The old Sila used other names, so its data isn't touched.
+const KEY = "sila-1";
 type Shot = { data: Data; now: number; note: string; undo: Data | null; kept: boolean };
 
 let shot: Shot | null = null;

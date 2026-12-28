@@ -1,10 +1,11 @@
-// What Claude is told when it scores a buyer or an agent. Names never leave Nebula: people become B1, B2 or A1, and known names are cut out of notes.
-import { wished } from "./homes.ts";
-import { daysQuiet, has, isOpen, lookOf, stageOf, STAGES, worth, type Buyer, type Data, type Kind } from "./nebula.ts";
+// What Claude is told when it scores a buyer or an agent. Names never leave Sila: people become B1, B2 or A1, and known names are cut out of notes.
+import { wished } from "./match.ts";
+import { daysQuiet, has, isOpen, lookOf, stageOf, worth, type Buyer, type Data, type Kind } from "./crm.ts";
 import { booked, homesFor, nextOf, unplanned } from "./steps.ts";
+import { tradeOf } from "./trade.ts";
 import { daysBetween } from "./words.ts";
 
-/** `n` goes from 0 to 100, and is null when there's too little to judge. `mark` is what the score was based on, so Nebula can tell when it's out of date. */
+/** `n` goes from 0 to 100, and is null when there's too little to judge. `mark` is what the score was based on, so Sila can tell when it's out of date. */
 export type Score = { n: number | null; why: string[]; next: string; at: number; mark: string };
 /** Buyers by id, agents by name. */
 export type Scores = { buyers: Record<string, Score>; agents: Record<string, Score> };
@@ -29,7 +30,7 @@ export const isOld = (s: Score, mark: string, now: number) => s.mark !== mark ||
 export const toScore = (buyers: Buyer[], d: Data, now: number) => buyers.filter((b) => { const s = d.scores?.buyers[b.id]; return isOpen(b) && (!s || isOld(s, buyerMark(b, d), now)); });
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** Cuts out known names, emails, links and phone numbers. It can't catch a name Nebula has never seen. */
+/** Cuts out known names, emails, links and phone numbers. It can't catch a name Sila has never seen. */
 export function cleaner(d: Data) {
   const names = [...new Set([...d.buyers.map((b) => b.name), ...d.members.map((m) => m.name), d.agency.name].flatMap((n) => [n, ...n.split(/\s+/)]))].filter((n) => n.length > 1).sort((a, b) => b.length - a.length);
   const known = names.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${names.map(escape).join("|")})(?![\\p{L}\\p{N}])`, "giu") : null;
@@ -39,23 +40,27 @@ export function cleaner(d: Data) {
   };
 }
 
-/** The part of a buyer that is only numbers and fixed words. This is also what a model of our own can learn from. */
+/** The part of a buyer that is only numbers and fixed words, so what a company typed itself is left out. A model of our own can learn from this.
+ *  `business` says how to read it: outside real estate a viewing is a meeting and a home is a product. */
 export function buyerNumbers(b: Buyer, d: Data, now: number) {
   const ago = (at: number) => daysBetween(at, now);
   const times = (k: Kind) => b.log.filter((e) => e.kind === k).length;
   const views = d.viewings.filter((v) => v.buyer === b.id);
   const next = nextOf(b, d);
+  const t = tradeOf(d.agency);
   return {
-    stage: STAGES[stageOf(b)], daysSinceEnquiry: ago(b.log[0].at), daysSinceContact: has(b, "call") || has(b, "viewing") ? daysQuiet(b, now) : null,
+    business: t.id, stage: t.stages[stageOf(b)], daysSinceEnquiry: ago(b.log[0].at), daysSinceContact: has(b, "call") || has(b, "viewing") ? daysQuiet(b, now) : null,
     calls: times("call"), viewings: times("viewing"), offers: times("offer"), missedViewings: views.filter((v) => v.state === "missed").length, bookedViewings: booked(d, b.id).length,
     liked: views.filter((v) => v.said === "liked").length, unsure: views.filter((v) => v.said === "unsure").length, saidNo: views.filter((v) => v.said === "no").length,
-    budgetAED: b.value || null, homeType: b.home || null, homesThatFit: homesFor(b, d, now).length, hasNextStep: !!next && next.kind !== "first", onHold: lookOf(b, now) === "hold", mustHaves: wished(b, "must").length,
+    budgetAED: b.value || null, homeType: (t.kinds.length > 0 && b.home) || null, homesThatFit: homesFor(b, d, now).length, hasNextStep: !!next && next.kind !== "first", onHold: lookOf(b, now) === "hold", mustHaves: wished(b, "must", t).length,
   };
 }
 export function buyerFacts(b: Buyer, d: Data, now: number, clean = cleaner(d)) {
   const ago = (at: number) => daysBetween(at, now);
+  const t = tradeOf(d.agency);
+  const wish = (feel: "must" | "avoid" | "nice") => wished(b, feel, t).map(clean);
   return {
-    ...buyerNumbers(b, d, now), area: clean(b.area) || null, cameFrom: clean(b.source), must: wished(b, "must"), avoid: wished(b, "avoid"), nice: wished(b, "nice"),
+    ...buyerNumbers(b, d, now), ...(!t.kinds.length && { homeType: clean(b.home) || null }), area: clean(b.area) || null, cameFrom: clean(b.source), must: wish("must"), avoid: wish("avoid"), nice: wish("nice"),
     history: b.log.slice(-25).map((e) => ({ what: e.kind === "new" ? "enquiry" : e.kind, daysAgo: ago(e.at) })),
     viewingAnswers: d.viewings.filter((v) => v.buyer === b.id && v.said).map((v) => ({ daysAgo: ago(v.at), said: v.said, ...(v.why && { why: clean(v.why) }) })),
     waitingFor: b.wait ? clean(b.wait.why) : null, planned: d.tasks.filter((t) => t.buyer === b.id && !t.done).map((t) => clean(t.what)),

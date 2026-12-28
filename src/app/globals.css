@@ -570,3 +570,13 @@ dialog.side .sheet { flex: 1; overflow-y: auto; }
 @media (max-width: 640px) { .buyers .stage { display: none; } }
 @media (min-width: 641px) and (max-width: 900px) { .team th, .team td { padding-inline: 4px; } .team { font-size: 0.875rem; } .team tbody th button { overflow-wrap: normal; } .team .avatar { display: none; } }
 @media (min-width: 641px) and (max-width: 699px) { .buyers .stage, .buyers thead th:nth-child(3), .team tr > :nth-child(2) { display: none; } }
+.kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.kinds .pills { margin: 0; }
+.about { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.about li { display: flex; align-items: center; gap: 12px; }
+.about + h3 { margin-top: 20px; }
+.tint-box h4 { margin: 0 0 4px; font-size: 0.9375rem; }
+/* The owner's menu is the longest, so it gets a row of its own a little sooner. */
+@media (min-width: 1181px) and (max-width: 1420px) { .top:has(.pills a:nth-child(7)) { flex-wrap: wrap; } .top:has(.pills a:nth-child(7)) .name { margin-right: auto; } .top:has(.pills a:nth-child(7)) .pills { order: 9; width: 100%; justify-content: center; } }
+@media (min-width: 1181px) and (max-width: 1500px) { .top { gap: 10px; } .top .pills { flex-wrap: nowrap; gap: 4px; } .top .pills > * { padding: 0 11px; } }
+@media (min-width: 641px) and (max-width: 760px) { .team th, .team td { padding-inline: 2px; } }

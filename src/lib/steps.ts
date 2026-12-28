@@ -1,10 +1,17 @@
-// What happens next: planned steps, booked viewings, homes to show, and moving a buyer to another agent.
-import { fit, isStale, order, placeOf, titleOf, wantsOf, wished, type Feature, type Feel, type Fit, type Listing } from "./homes.ts";
-import { callList, daysQuiet, has, isOpen, log, lookOf, reason, stageOf, type Buyer, type Data, type Kind, type Look, type Viewing } from "./nebula.ts";
-import { ago, clock, dayName, lower, money, start } from "./words.ts";
+// What happens next: planned steps, booked viewings, products to show, and moving a buyer to someone else.
+import { fit, isStale, order, placeOf, titleOf, wantsOf, wished, type Fit, type Listing } from "./match.ts";
+import { callList, daysQuiet, has, isOpen, log, lookOf, reason, stageOf, type Buyer, type Data, type Kind, type Look, type Viewing } from "./crm.ts";
+import { tradeOf, type Feel } from "./trade.ts";
+import { ago, clock, dayName, lower, money, start, upper } from "./words.ts";
 
 export type Step = { what: string; due: number; kind: "task" | "viewing" | "wait" | "first" };
-const homeOf = (d: Data, id: string) => d.listings.find((l) => l.id === id)!;
+/** What a viewing is about. A meeting can also be about nothing in particular. */
+export const aboutOf = (d: Data, v: Viewing) => d.listings.find((l) => l.id === v.listing);
+export const titleIn = (d: Data, v: Viewing) => { const l = aboutOf(d, v); return l ? titleOf(l) : "General meeting"; };
+export function visitName(d: Data, v: Viewing) {
+  const [l, t] = [aboutOf(d, v), tradeOf(d.agency)];
+  return !l ? upper(t.visit) : t.areas ? `${upper(t.visit)} of ${placeOf(l)}` : `${upper(t.visit)} about ${placeOf(l)}`;
+}
 export const booked = (d: Data, buyer: string) => d.viewings.filter((v) => v.buyer === buyer && v.state === "booked").sort((a, b) => a.at - b.at);
 
 /** The soonest thing planned with an open buyer. Null means nobody has planned anything. */
@@ -12,7 +19,7 @@ export function nextOf(b: Buyer, d: Data): Step | null {
   if (!isOpen(b)) return null;
   const plans: Step[] = [
     ...d.tasks.filter((t) => t.buyer === b.id && !t.done).map((t): Step => ({ what: t.what, due: t.due, kind: "task" })),
-    ...booked(d, b.id).map((v): Step => ({ what: `Viewing of ${placeOf(homeOf(d, v.listing))}`, due: v.at, kind: "viewing" })),
+    ...booked(d, b.id).map((v): Step => ({ what: visitName(d, v), due: v.at, kind: "viewing" })),
   ].sort((x, y) => start(x.due) - start(y.due) || x.due - y.due);
   if (plans[0]) return plans[0];
   if (b.wait) return { what: b.wait.why, due: b.wait.until, kind: "wait" };
@@ -49,11 +56,11 @@ export function logged(d: Data, id: string, kind: Kind, at: number, by: string, 
   };
 }
 
-/** Why buyers say no. Some reasons say something about what they want, so Nebula can ask about it. */
-export const NO: Record<string, [Feature, Feel] | null> = {
-  "Too expensive": null, "Too small": null, "No balcony": ["balcony", "must"], "No parking": ["parking", "must"],
-  "Busy road": ["road", "avoid"], "High service charge": ["fee", "avoid"], "Just not for them": null,
-};
+/** Reasons to say no that make sense for this one. Nobody can say no to a missing balcony that's there. */
+export function noReasons(d: Data, v: Viewing) {
+  const [l, t] = [aboutOf(d, v), tradeOf(d.agency)];
+  return Object.entries(t.no).filter(([, x]) => !x || (l && l.has[x[0]] !== (x[1] === "must"))).map(([why]) => why);
+}
 export type Outcome = "liked" | "unsure" | "no" | "missed";
 /** A viewing that happened moves the buyer along. One they missed doesn't. */
 export function seen(d: Data, id: string, how: Outcome, at: number, by: string, why?: string): Data {
@@ -63,9 +70,10 @@ export function seen(d: Data, id: string, how: Outcome, at: number, by: string, 
 }
 /** A change to what they want, taken from why they said no. Someone has to agree to it. */
 export function hint(b: Buyer, d: Data) {
+  const t = tradeOf(d.agency);
   for (const v of d.viewings) {
-    const lesson = v.buyer === b.id && v.said === "no" && !v.asked && v.why ? NO[v.why] : null;
-    if (lesson && b.feel[lesson[0]] !== lesson[1]) return { viewing: v.id, home: titleOf(homeOf(d, v.listing)), why: v.why!, feature: lesson[0], feel: lesson[1] };
+    const lesson = v.buyer === b.id && v.said === "no" && !v.asked && v.why && Object.hasOwn(t.no, v.why) ? t.no[v.why] : null;
+    if (lesson && b.feel[lesson[0]] !== lesson[1]) return { viewing: v.id, home: titleIn(d, v), why: v.why!, feature: lesson[0], name: t.features.find((f) => f.id === lesson[0])!.yes, feel: lesson[1] as Feel };
   }
   return null;
 }
@@ -77,11 +85,11 @@ const refused = (d: Data, buyer: string, listing: string) => d.viewings.some((v)
 type Match<T> = Fit & { it: T; stale: boolean };
 const rank = <T,>(list: { it: T; l: Listing; f: Fit | null }[], now: number): Match<T>[] =>
   list.flatMap(({ it, l, f }) => (f ? [{ it, ...f, stale: isStale(l, now), n: order(f, l, now) }] : [])).sort((a, b) => b.n - a.n);
-/** Homes on offer that suit a buyer, best first. Homes they already said no to stay out. */
-export const homesFor = (b: Buyer, d: Data, now: number) => rank(d.listings.filter((l) => l.state === "Available" && !refused(d, b.id, l.id)).map((l) => ({ it: l, l, f: fit(l, b) })), now);
-/** The other way round. A buyer nobody has asked anything yet would fit every home, so they're left out. */
+/** Products on offer that suit a buyer, best first. Ones they already said no to stay out. */
+export const homesFor = (b: Buyer, d: Data, now: number) => rank(d.listings.filter((l) => l.state === "Available" && !refused(d, b.id, l.id)).map((l) => ({ it: l, l, f: fit(l, b, tradeOf(d.agency)) })), now);
+/** The other way round. A buyer nobody has asked anything yet would fit everything, so they're left out. */
 export const buyersFor = (l: Listing, buyers: Buyer[], d: Data, now: number) =>
-  l.state !== "Available" ? [] : rank(buyers.filter((b) => isOpen(b) && b.home && b.area && !refused(d, b.id, l.id)).map((b) => ({ it: b, l, f: fit(l, b) })), now);
+  l.state !== "Available" ? [] : rank(buyers.filter((b) => isOpen(b) && b.home && (b.area || !tradeOf(d.agency).areas) && !refused(d, b.id, l.id)).map((b) => ({ it: b, l, f: fit(l, b, tradeOf(d.agency)) })), now);
 
 /** Moves a buyer and everything still planned with them. */
 export function assign(d: Data, id: string, agent: string | null, at: number): Data {
@@ -95,7 +103,8 @@ export function assign(d: Data, id: string, agent: string | null, at: number): D
 }
 /** What a new agent needs to know, taken only from what was logged. */
 export function summary(b: Buyer, d: Data, now: number) {
-  const [must, avoid] = [wished(b, "must"), wished(b, "avoid")];
+  const t = tradeOf(d.agency);
+  const [must, avoid] = [wished(b, "must", t), wished(b, "avoid", t)];
   const last = b.log.at(-1)!;
   const viewing = d.viewings.filter((v) => v.buyer === b.id && v.said).sort((x, y) => y.at - x.at)[0];
   const next = nextOf(b, d);
@@ -103,7 +112,7 @@ export function summary(b: Buyer, d: Data, now: number) {
     `Wants: ${wantsOf(b)}${b.value ? `, up to ${money(b.value)}` : ", budget not asked yet"}.`,
     must.length && `Must have: ${must.map(lower).join(", ")}.`, avoid.length && `Avoid: ${avoid.map(lower).join(", ")}.`,
     has(b, "call") || has(b, "viewing") ? `Last contact ${ago(daysQuiet(b, now))}${last.by ? `, by ${last.by}` : ""}.` : "Nobody has called yet.",
-    viewing && `Saw ${titleOf(homeOf(d, viewing.listing))} and ${{ liked: "liked it", unsure: "wasn't sure", no: "said no" }[viewing.said!]}${viewing.why ? `: ${lower(viewing.why)}` : ""}.`,
+    viewing && `${!t.areas ? (viewing.listing ? `Met about ${titleIn(d, viewing)}` : "Had a meeting") : `Saw ${titleIn(d, viewing)}`} and ${{ liked: t.areas ? "liked it" : "it went well", unsure: t.areas ? "wasn't sure" : "they weren't sure", no: t.areas ? "said no" : "they said no" }[viewing.said!]}${viewing.why ? `: ${lower(viewing.why)}` : ""}.`,
     next ? `Next: ${lower(stepText(next, now))}.` : "No next step yet.",
   ].filter((x): x is string => !!x);
 }

@@ -6,8 +6,8 @@ import "./clay.css";
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
 
 export const metadata: Metadata = {
-  title: "Nebula: a CRM for estate agencies",
-  description: "Buyers, pipeline, team access and plans for real estate agencies. A working demo with made-up people.",
+  title: "Sila صلة: a CRM for any business",
+  description: "Customers, pipeline, team access and plans for any business, with a real estate version built in. A working demo with made-up people.",
 };
 export const viewport: Viewport = { themeColor: "#f1edee" };
 
